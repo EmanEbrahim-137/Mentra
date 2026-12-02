@@ -45,13 +45,11 @@ class RoleServiceImpl implements RoleService {
 
   @override
   Future<List<RoleModel>> getAvailableRoles() async {
-    // Simulates fast asynchronous retrieval (e.g. from local cache or Firebase)
     return List.unmodifiable(_defaultRoles);
   }
 
   @override
   Future<bool> selectRole(String roleId) async {
-    // In production, save to SharedPreferences or sync with Firebase Auth
     return true;
   }
 }
