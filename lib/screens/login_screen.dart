@@ -8,8 +8,8 @@ import '../widgets/background_contour.dart';
 import '../widgets/custom_text_field.dart';
 import '../widgets/mentara_logo.dart';
 import '../widgets/security_badge.dart';
-import 'home_dashboard_screen.dart';
 import 'sign_up_screen.dart';
+import 'workspace_router.dart';
 
 class LoginScreen extends StatefulWidget {
   final RoleModel role;
@@ -89,7 +89,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => const HomeDashboardScreen(),
+        builder: (_) => WorkspaceRouter.getWorkspaceForUser(widget.role),
       ),
     );
   }

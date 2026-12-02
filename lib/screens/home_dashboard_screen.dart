@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:maintera/widgets/new_request_sheet.dart';
 import '../models/permission.dart';
 import '../models/request_model.dart';
 import '../services/auth_manager.dart';
@@ -9,7 +10,11 @@ import '../widgets/metric_card.dart';
 import '../widgets/quick_action_card.dart';
 import '../widgets/recent_request_card.dart';
 import '../widgets/weekly_summary_card.dart';
+import 'equipment_screen.dart';
+import 'my_requests_screen.dart';
+import 'notifications_screen.dart';
 import 'role_selection_screen.dart';
+import 'workspace_router.dart';
 
 class HomeDashboardScreen extends StatefulWidget {
   final String userName;
@@ -18,8 +23,8 @@ class HomeDashboardScreen extends StatefulWidget {
 
   const HomeDashboardScreen({
     super.key,
-    this.userName = 'Ava',
-    this.department = 'Northstar HQ · Human Resources',
+    this.userName = '',
+    this.department = '',
     RequestService? requestService,
   }) : requestService = requestService ?? const _DefaultRequestServiceFactory();
 
@@ -31,10 +36,24 @@ class _DefaultRequestServiceFactory implements RequestService {
   const _DefaultRequestServiceFactory();
 
   @override
-  Future<List<RequestModel>> getRecentRequests() => RequestServiceImpl().getRecentRequests();
+  Future<List<RequestModel>> getRecentRequests() =>
+      RequestServiceImpl().getRecentRequests();
 
   @override
-  Future<Map<String, int>> getRequestMetrics() => RequestServiceImpl().getRequestMetrics();
+  Future<List<RequestModel>> getAllRequests() =>
+      RequestServiceImpl().getAllRequests();
+
+  @override
+  Future<Map<String, int>> getRequestMetrics() =>
+      RequestServiceImpl().getRequestMetrics();
+
+  @override
+  Future<void> addRequest(RequestModel request) =>
+      RequestServiceImpl().addRequest(request);
+
+  @override
+  Future<void> updateStatus(String requestId, RequestStatus status) =>
+      RequestServiceImpl().updateStatus(requestId, status);
 }
 
 class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
@@ -70,13 +89,35 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         content: Text(
           actionName,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       ),
     );
   }
 
   void _onBottomNavTap(int index) {
+    if (index == 1) {
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const MyRequestsScreen()))
+          .then((_) => _loadDashboardData());
+      return;
+    }
+    if (index == 2) {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const EquipmentScreen()));
+      return;
+    }
+    if (index == 3) {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+      return;
+    }
+
     setState(() => _navIndex = index);
     if (index == 4) {
       // Profile tab -> Show Profile & Authorization Dialog with Sign Out
@@ -108,7 +149,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       radius: 24,
                       backgroundColor: const Color(0xFFE8F5EE),
                       child: Text(
-                        user != null && user.name.isNotEmpty ? user.name[0] : 'A',
+                        user != null && user.name.isNotEmpty
+                            ? user.name[0]
+                            : 'A',
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -122,7 +165,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            user?.name ?? widget.userName,
+                            user?.name ?? " ",
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -130,7 +173,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                             ),
                           ),
                           Text(
-                            user?.email ?? 'olivia@northstar.com',
+                            user?.email ?? " ",
                             style: const TextStyle(
                               fontSize: 13,
                               color: Color(0xFF7D8E87),
@@ -140,13 +183,16 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFE8F5EE),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
-                        user?.role.title ?? 'Employee',
+                        user?.role.title ?? " ",
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -174,7 +220,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     return Chip(
                       label: Text(
                         p.name,
-                        style: const TextStyle(fontSize: 10.5, color: Color(0xFF2E7D5B)),
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          color: Color(0xFF2E7D5B),
+                        ),
                       ),
                       backgroundColor: const Color(0xFFE8F5EE),
                       padding: EdgeInsets.zero,
@@ -189,14 +238,18 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFDC2626),
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                     onPressed: () async {
                       await AuthManager.instance.signOut();
                       if (!context.mounted) return;
                       Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
+                        MaterialPageRoute(
+                          builder: (_) => const RoleSelectionScreen(),
+                        ),
                         (route) => false,
                       );
                     },
@@ -215,9 +268,81 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final currentUser = AuthManager.instance.currentUser;
+    final isEmployee =
+        currentUser == null || AuthManager.instance.isRole('employee');
+
+    // Access control: Restrict this screen exclusively to Employee role
+    if (!isEmployee) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF6F8F7),
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.lock_person_outlined,
+                    size: 60,
+                    color: Color(0xFF234B3C),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Employee Dashboard Only',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1A2E26),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'You are signed in as ${currentUser.role.title}. This dashboard is reserved exclusively for employees.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      color: Color(0xFF7D8E87),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF234B3C),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute(
+                          builder: (_) => WorkspaceRouter.getWorkspaceForUser(
+                            currentUser.role,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                    label: Text('Open ${currentUser.role.title} Workspace'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     final displayName = currentUser?.name ?? widget.userName;
     final displayDept = currentUser?.department ?? widget.department;
-    final canCreate = AuthManager.instance.hasPermission(AppPermission.createMaintenanceRequest);
+    final canCreate = AuthManager.instance.hasPermission(
+      AppPermission.createMaintenanceRequest,
+    );
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F8F7),
@@ -231,7 +356,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 child: CircularProgressIndicator(color: Color(0xFF234B3C)),
               )
             : SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 14.0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20.0,
+                  vertical: 14.0,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -246,7 +374,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                             children: [
                               // Location Selector
                               InkWell(
-                                onTap: () => _showActionFeedback('Switch Location'),
+                                onTap: () =>
+                                    _showActionFeedback('Switch Location'),
                                 borderRadius: BorderRadius.circular(6),
                                 child: const Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -296,42 +425,6 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                           ),
                         ),
                         const SizedBox(width: 12),
-
-                        // Notification Bell Button
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: const Color(0xFFE8ECE9),
-                              width: 1.0,
-                            ),
-                          ),
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              const Icon(
-                                Icons.notifications_none_rounded,
-                                size: 22,
-                                color: Color(0xFF4A6157),
-                              ),
-                              Positioned(
-                                top: 12,
-                                right: 13,
-                                child: Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: Color(0xFF2E7D5B),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ],
                     ),
 
@@ -378,9 +471,15 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     CtaBanner(
                       onTap: () {
                         if (canCreate) {
-                          _showActionFeedback('Opening Maintenance Request form...');
+                          NewMaintenanceRequestSheet.show(context).then((
+                            newReq,
+                          ) {
+                            if (newReq != null) _loadDashboardData();
+                          });
                         } else {
-                          _showActionFeedback('You do not have permission to create requests.');
+                          _showActionFeedback(
+                            'You do not have permission to create requests.',
+                          );
                         }
                       },
                     ),
@@ -404,23 +503,13 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       children: [
                         Expanded(
                           child: QuickActionCard(
-                            title: 'Report an issue',
-                            icon: Icons.add_rounded,
-                            onTap: () {
-                              if (canCreate) {
-                                _showActionFeedback('Report an issue');
-                              } else {
-                                _showActionFeedback('Permission denied');
-                              }
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: QuickActionCard(
-                            title: 'Browse\nequipment',
+                            title: 'Browse equipment',
                             icon: Icons.inventory_2_outlined,
-                            onTap: () => _showActionFeedback('Browse equipment'),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const EquipmentScreen(),
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -428,7 +517,15 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                           child: QuickActionCard(
                             title: 'Track requests',
                             icon: Icons.location_on_outlined,
-                            onTap: () => _showActionFeedback('Track requests'),
+                            onTap: () {
+                              Navigator.of(context)
+                                  .push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const MyRequestsScreen(),
+                                    ),
+                                  )
+                                  .then((_) => _loadDashboardData());
+                            },
                           ),
                         ),
                       ],
@@ -437,45 +534,13 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     const SizedBox(height: 24),
 
                     // Recent Requests Header
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        const Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Your recent requests',
-                              style: TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF1A2E26),
-                              ),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Updated just now',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w400,
-                                color: Color(0xFF7D8E87),
-                              ),
-                            ),
-                          ],
-                        ),
-                        InkWell(
-                          onTap: () => _showActionFeedback('View All Requests'),
-                          borderRadius: BorderRadius.circular(4),
-                          child: const Text(
-                            'View all',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF234B3C),
-                            ),
-                          ),
-                        ),
-                      ],
+                    Text(
+                      'Your recent requests',
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1A2E26),
+                      ),
                     ),
 
                     const SizedBox(height: 12),
@@ -486,7 +551,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                         padding: const EdgeInsets.only(bottom: 10.0),
                         child: RecentRequestCard(
                           request: request,
-                          onTap: () => _showActionFeedback('Viewing ${request.code}'),
+                          onTap: () =>
+                              _showActionFeedback('Viewing ${request.code}'),
                         ),
                       ),
                     ),
@@ -494,7 +560,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     const SizedBox(height: 6),
 
                     // Weekly Summary Card
-                    const WeeklySummaryCard(resolvedCount: 2),
+                    WeeklySummaryCard(resolvedCount: _metrics['resolved'] ?? 0),
 
                     const SizedBox(height: 16),
                   ],

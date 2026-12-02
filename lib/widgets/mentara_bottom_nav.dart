@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/notification_service.dart';
 
 class MentaraBottomNav extends StatelessWidget {
   final int currentIndex;
@@ -13,11 +14,31 @@ class MentaraBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = [
-      _NavItem(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'Home'),
-      _NavItem(icon: Icons.assignment_outlined, activeIcon: Icons.assignment_rounded, label: 'Requests'),
-      _NavItem(icon: Icons.local_laundry_service_outlined, activeIcon: Icons.local_laundry_service_rounded, label: 'Equipment'),
-      _NavItem(icon: Icons.access_time_rounded, activeIcon: Icons.access_time_filled_rounded, label: 'History'),
-      _NavItem(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'Profile'),
+      _NavItem(
+        icon: Icons.home_outlined,
+        activeIcon: Icons.home_rounded,
+        label: 'Home',
+      ),
+      _NavItem(
+        icon: Icons.assignment_outlined,
+        activeIcon: Icons.assignment_rounded,
+        label: 'Requests',
+      ),
+      _NavItem(
+        icon: Icons.local_laundry_service_outlined,
+        activeIcon: Icons.local_laundry_service_rounded,
+        label: 'Equipment',
+      ),
+      _NavItem(
+        icon: Icons.notifications_outlined,
+        activeIcon: Icons.notifications_rounded,
+        label: 'Notifications',
+      ),
+      _NavItem(
+        icon: Icons.person_outline_rounded,
+        activeIcon: Icons.person_rounded,
+        label: 'Profile',
+      ),
     ];
 
     return Container(
@@ -43,7 +64,10 @@ class MentaraBottomNav extends StatelessWidget {
               onTap: () => onTap(index),
               borderRadius: BorderRadius.circular(12),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12.0,
+                  vertical: 4.0,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -53,7 +77,9 @@ class MentaraBottomNav extends StatelessWidget {
                         Icon(
                           active ? item.activeIcon : item.icon,
                           size: 22,
-                          color: active ? const Color(0xFF1A2E26) : const Color(0xFF8DA097),
+                          color: active
+                              ? const Color(0xFF1A2E26)
+                              : const Color(0xFF8DA097),
                         ),
                         if (active)
                           Positioned(
@@ -68,6 +94,40 @@ class MentaraBottomNav extends StatelessWidget {
                               ),
                             ),
                           ),
+                        if (index == 3)
+                          ValueListenableBuilder<int>(
+                            valueListenable:
+                                NotificationService.instance.unreadCount,
+                            builder: (context, count, _) {
+                              if (count == 0) return const SizedBox.shrink();
+                              return Positioned(
+                                top: -5,
+                                right: -8,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 1,
+                                  ),
+                                  constraints: const BoxConstraints(
+                                    minWidth: 16,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFD9534F),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    count > 9 ? '9+' : '$count',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -76,7 +136,9 @@ class MentaraBottomNav extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                        color: active ? const Color(0xFF1A2E26) : const Color(0xFF8DA097),
+                        color: active
+                            ? const Color(0xFF1A2E26)
+                            : const Color(0xFF8DA097),
                       ),
                     ),
                   ],

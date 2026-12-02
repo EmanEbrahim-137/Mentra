@@ -23,10 +23,7 @@ class RecentRequestCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: const Color(0xFFE8ECE9),
-              width: 1.0,
-            ),
+            border: Border.all(color: const Color(0xFFE8ECE9), width: 1.0),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -85,7 +82,7 @@ class RecentRequestCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${request.code} · ${request.timeAgo}',
+                      request.timeAgoText,
                       style: const TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w400,
@@ -100,7 +97,10 @@ class RecentRequestCard extends StatelessWidget {
 
               // Status Badge Pill
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: request.statusBackgroundColor,
                   borderRadius: BorderRadius.circular(20),

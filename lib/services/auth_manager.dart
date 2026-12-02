@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../models/permission.dart';
 import '../models/role_model.dart';
 import '../models/user_model.dart';
+import 'notification_service.dart';
 
 /// Result object returned by authentication operations.
 class AuthResult {
@@ -180,6 +181,7 @@ class AuthManager {
     );
 
     authNotifier.value = _currentUser;
+    NotificationService.instance.onLogin(_currentUser!);
     debugPrint('[AuthManager] Logged in successfully: ${_currentUser!.name} (${_currentUser!.role.id})');
     return const AuthResult.success();
   }
@@ -225,6 +227,7 @@ class AuthManager {
     );
 
     authNotifier.value = _currentUser;
+    NotificationService.instance.onLogin(_currentUser!);
     debugPrint('[AuthManager] Registered and logged in as: ${_currentUser!.name} (${_currentUser!.role.id})');
     return const AuthResult.success();
   }
@@ -238,6 +241,7 @@ class AuthManager {
   Future<void> signOut() async {
     _currentUser = null;
     authNotifier.value = null;
+    await NotificationService.instance.onLogout();
     debugPrint('[AuthManager] User signed out');
   }
 
