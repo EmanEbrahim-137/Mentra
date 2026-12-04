@@ -38,6 +38,10 @@ dependencies:
   cloud_firestore: ^7.2.0
   firebase_messaging: ^17.1.0
   flutter_local_notifications: 22.3.3
+  firebase_auth: ^7.1.0
+  workmanager: ^0.10.10
+  shared_preferences: ^2.5.6
+  google_sign_in: ^7.2.0
 
 dev_dependencies:
   flutter_test:
@@ -49,6 +53,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.4
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -91,3 +96,10 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "Assets/logo .jpeg"
+  adaptive_icon_background: "#0C2018"
+  adaptive_icon_foreground: "Assets/logo .jpeg"
+  remove_alpha_ios: true

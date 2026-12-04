@@ -41,46 +41,46 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyBci1g7o6rC1GGj5FYvgKsv7632diEfd5M',
-    appId: '1:911408032561:web:af514c476e89dc7ac71e10',
-    messagingSenderId: '911408032561',
-    projectId: 'mentra-f86c2',
-    authDomain: 'mentra-f86c2.firebaseapp.com',
-    storageBucket: 'mentra-f86c2.firebasestorage.app',
-    measurementId: 'G-JKFS8VFKFH',
+    apiKey: 'AIzaSyBhyyysfPcYvGnp5ZTGaNr059TrBDVls7U',
+    appId: '1:297715998380:web:a4a3f223419acd74e14909',
+    messagingSenderId: '297715998380',
+    projectId: 'mentara-app-7f9c6',
+    authDomain: 'mentara-app-7f9c6.firebaseapp.com',
+    storageBucket: 'mentara-app-7f9c6.firebasestorage.app',
+    measurementId: 'G-ZNTHDMQVGX',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyC-9Df4SMPJ20jTO0trMZHIHxt96NGUN3o',
-    appId: '1:911408032561:android:86040bd33b5223a6c71e10',
-    messagingSenderId: '911408032561',
-    projectId: 'mentra-f86c2',
-    storageBucket: 'mentra-f86c2.firebasestorage.app',
+    apiKey: 'AIzaSyBms9tpsyJyu8m4ugl6DWuipWhG4uVKiHY',
+    appId: '1:297715998380:android:906e72d2f62d9c80e14909',
+    messagingSenderId: '297715998380',
+    projectId: 'mentara-app-7f9c6',
+    storageBucket: 'mentara-app-7f9c6.firebasestorage.app',
   );
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyBIj6XYBC6eRALdwcYZeKYnNevl81n40xA',
-    appId: '1:911408032561:ios:c2530958809cf638c71e10',
-    messagingSenderId: '911408032561',
-    projectId: 'mentra-f86c2',
-    storageBucket: 'mentra-f86c2.firebasestorage.app',
+    apiKey: 'AIzaSyBkfTRVvflKdVL8RuHE9Z9eOzYCtLj3Lr8',
+    appId: '1:297715998380:ios:3a1bd3f8a6dc910fe14909',
+    messagingSenderId: '297715998380',
+    projectId: 'mentara-app-7f9c6',
+    storageBucket: 'mentara-app-7f9c6.firebasestorage.app',
     iosBundleId: 'com.example.maintera',
   );
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyBIj6XYBC6eRALdwcYZeKYnNevl81n40xA',
-    appId: '1:911408032561:ios:c2530958809cf638c71e10',
-    messagingSenderId: '911408032561',
-    projectId: 'mentra-f86c2',
-    storageBucket: 'mentra-f86c2.firebasestorage.app',
+    apiKey: 'AIzaSyBkfTRVvflKdVL8RuHE9Z9eOzYCtLj3Lr8',
+    appId: '1:297715998380:ios:3a1bd3f8a6dc910fe14909',
+    messagingSenderId: '297715998380',
+    projectId: 'mentara-app-7f9c6',
+    storageBucket: 'mentara-app-7f9c6.firebasestorage.app',
     iosBundleId: 'com.example.maintera',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyBci1g7o6rC1GGj5FYvgKsv7632diEfd5M',
-    appId: '1:911408032561:web:bdc5f7e5cebaf896c71e10',
-    messagingSenderId: '911408032561',
-    projectId: 'mentra-f86c2',
-    authDomain: 'mentra-f86c2.firebaseapp.com',
-    storageBucket: 'mentra-f86c2.firebasestorage.app',
-    measurementId: 'G-8LNNQXFBK4',
+    apiKey: 'AIzaSyBhyyysfPcYvGnp5ZTGaNr059TrBDVls7U',
+    appId: '1:297715998380:web:90f3f09173e87d4de14909',
+    messagingSenderId: '297715998380',
+    projectId: 'mentara-app-7f9c6',
+    authDomain: 'mentara-app-7f9c6.firebaseapp.com',
+    storageBucket: 'mentara-app-7f9c6.firebasestorage.app',
+    measurementId: 'G-R85JKMBVWQ',
   );
 }

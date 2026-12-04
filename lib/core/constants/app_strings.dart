@@ -5,9 +5,11 @@ class AppStrings {
   static const String appName = 'Mentara';
   static const String welcomeKicker = 'WELCOME TO MENTARA';
   static const String mainTitle = 'How will you use\nMentara today?';
-  static const String subtitle = 'Choose your role to open the right workspace.';
+  static const String subtitle =
+      'Choose your role to open the right workspace.';
   static const String continueButton = 'Continue';
-  static const String securityNotice = 'Your access is protected by role-based permissions.';
+  static const String securityNotice =
+      'Your access is protected by role-based permissions.';
 
   // Role Titles & Descriptions
   static const String roleEmployeeTitle = 'Employee';
@@ -27,19 +29,20 @@ class AppStrings {
 
   // Login Screen
   static const String welcomeBack = 'Welcome back';
-  static const String signInSubtitle = 'Sign in to continue to your Mentara workspace.';
+  static const String signInSubtitle =
+      'Sign in to continue to your Mentara workspace.';
   static const String workEmail = 'Work email';
-  static const String workEmailHint = 'name@company.com';
+  static const String workEmailHint = 'enter your work email';
   static const String password = 'Password';
-  static const String forgotPassword = 'Forgot password?';
   static const String signInSecurely = 'Sign in securely';
   static const String roleVerifiedSecureAccess = 'Role verified secure access';
 
   // Sign Up Screen
   static const String createAccountTitle = 'Create account';
-  static const String createAccountSubtitle = 'Join your Mentara workspace today.';
+  static const String createAccountSubtitle =
+      'Join your Mentara workspace today.';
   static const String fullName = 'Full name';
-  static const String fullNameHint = 'Ava North';
+  static const String fullNameHint = 'enter your full name';
   static const String confirmPassword = 'Confirm password';
   static const String createAccountButton = 'Create account';
   static const String alreadyHaveAccount = 'Already have an account? ';

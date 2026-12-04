@@ -13,11 +13,9 @@ import 'workspace_router.dart';
 
 class LoginScreen extends StatefulWidget {
   final RoleModel role;
+  final String? specialty;
 
-  const LoginScreen({
-    super.key,
-    required this.role,
-  });
+  const LoginScreen({super.key, required this.role, this.specialty});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -32,8 +30,8 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     // Default mock data matching design
-    _emailController = TextEditingController(text: 'olivia@northstar.com');
-    _passwordController = TextEditingController(text: '••••••••••');
+    _emailController = TextEditingController();
+    _passwordController = TextEditingController();
   }
 
   @override
@@ -56,6 +54,7 @@ class _LoginScreenState extends State<LoginScreen> {
       email: email,
       password: password,
       role: widget.role,
+      specialty: widget.specialty,
     );
 
     if (!mounted) return;
@@ -64,12 +63,18 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!result.isSuccess) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: const Color(0xFF7F1D1D),
+          backgroundColor: AppColors.primary,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
           content: Row(
             children: [
-              const Icon(Icons.error_outline_rounded, color: Colors.white, size: 20),
+              const Icon(
+                Icons.error_outline_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -94,18 +99,34 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _onForgotPassword() {
-    AuthManager.instance.sendPasswordReset(_emailController.text.trim());
+  Future<void> _onGoogleSignIn() async {
+    setState(() => _isLoading = true);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: AppColors.surfaceElevated,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        content: const Text(
-          'Password reset link will be sent to your email.',
-          style: TextStyle(color: AppColors.textPrimary),
+    final result = await AuthManager.instance.signInWithGoogle(
+      specialty: widget.specialty,
+      role: widget.role,
+    );
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (!result.isSuccess) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.primary,
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            result.errorMessage ?? 'Authentication failed.',
+            style: const TextStyle(color: Colors.white),
+          ),
         ),
+      );
+      return;
+    }
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => WorkspaceRouter.getWorkspaceForUser(widget.role),
       ),
     );
   }
@@ -121,7 +142,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
           SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24.0,
+                vertical: 16.0,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -224,28 +248,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
 
                   const SizedBox(height: 18),
-
-                  // Password Input with Forgot password? link
                   CustomTextField(
                     label: AppStrings.password,
                     controller: _passwordController,
                     prefixIcon: Icons.lock_outline_rounded,
                     obscureText: true,
-                    topRightAction: GestureDetector(
-                      onTap: _onForgotPassword,
-                      child: const Text(
-                        AppStrings.forgotPassword,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textLink,
-                        ),
-                      ),
-                    ),
                   ),
 
                   const SizedBox(height: 28),
-
                   // "Sign in securely" Button
                   AppButton(
                     label: AppStrings.signInSecurely,
@@ -255,7 +265,27 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
 
                   const SizedBox(height: 18),
+                  OutlinedButton.icon(
+                    onPressed: _isLoading ? null : _onGoogleSignIn,
+                    icon: const Icon(
+                      Icons.g_mobiledata_rounded,
+                      size: 28,
+                      color: AppColors.textPrimary,
+                    ),
+                    label: const Text(
+                      'Continue with Google',
+                      style: TextStyle(color: AppColors.textPrimary),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 50),
+                      side: const BorderSide(color: AppColors.cardBorder),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
 
+                  const SizedBox(height: 18),
                   // Don't have an account? Sign up
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -271,7 +301,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => SignUpScreen(role: widget.role),
+                              builder: (_) => SignUpScreen(
+                                role: widget.role,
+                                specialty: widget.specialty,
+                              ),
                             ),
                           );
                         },

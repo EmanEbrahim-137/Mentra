@@ -1,0 +1,375 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:maintera/screens/inprogress_requests.dart';
+import 'package:maintera/screens/tasks_screen.dart';
+import 'package:maintera/screens/techncian_notifications.dart';
+import 'package:maintera/widgets/Profile.dart';
+import 'package:maintera/widgets/mentara_bottom_nav.dart';
+import '../models/request_model.dart';
+import '../services/auth_manager.dart';
+import '../services/request_service.dart';
+import '../widgets/metric_card.dart';
+import '../widgets/recent_request_card.dart';
+
+/// Technician home. Same look as the employee home, but the data is the
+/// work to do: assigned, active and completed requests. Changing a
+/// request's status also notifies the employee who opened it.
+class TechnicianScreen extends StatefulWidget {
+  const TechnicianScreen({super.key});
+
+  @override
+  State<TechnicianScreen> createState() => _TechnicianScreenState();
+}
+
+class _TechnicianScreenState extends State<TechnicianScreen> {
+  static const _ink = Color(0xFF1A2E26);
+  static const _muted = Color(0xFF7D8E87);
+  static const _green = Color(0xFF234B3C);
+
+  final RequestService _service = RequestServiceImpl();
+  List<RequestModel> _all = [];
+  bool _loading = true;
+  int _navIndex = 0;
+
+  final Stream<int> _pendingStream = FirebaseFirestore.instance
+      .collection('requests')
+      .where('status', isEqualTo: 'awaitingReview')
+      .snapshots()
+      .map((s) => s.docs.length);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  String? _specialty;
+
+  Future<void> _load() async {
+    final uid = AuthManager.instance.currentUser?.id;
+    if (uid != null && _specialty == null) {
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get();
+      _specialty = doc.data()?['specialty'] as String?;
+    }
+    final list = await _service.getAllRequests();
+    if (!mounted) return;
+    setState(() {
+      _all = _specialty == null
+          ? list
+          : list.where((r) => r.category == _specialty).toList();
+      _loading = false;
+    });
+  }
+
+  List<RequestModel> get _openTasks => _all
+      .where(
+        (r) =>
+            r.status != RequestStatus.resolved &&
+            r.status != RequestStatus.rejected,
+      )
+      .toList();
+
+  int _count(RequestStatus s) => _all.where((r) => r.status == s).length;
+
+  void _toast(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: _green,
+        behavior: SnackBarBehavior.floating,
+        content: Text(text, style: const TextStyle(color: Colors.white)),
+      ),
+    );
+  }
+
+  Future<void> _setStatus(RequestModel r, RequestStatus status) async {
+    Navigator.of(context).pop();
+    await _service.updateStatus(r.id, status);
+    if (!mounted) return;
+    _toast('${r.code} updated');
+    _load();
+  }
+
+  void _openRequest(RequestModel r) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) {
+        return Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                r.title,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: _ink,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${r.code}  ·  ${r.location}',
+                style: const TextStyle(fontSize: 12.5, color: _muted),
+              ),
+              if ((r.description ?? '').isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  r.description!,
+                  style: const TextStyle(fontSize: 13, color: _ink),
+                ),
+              ],
+              const SizedBox(height: 6),
+              Text(
+                'From: ${r.createdByName ?? r.createdByEmail ?? ''}',
+                style: const TextStyle(fontSize: 12, color: _muted),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _statusButton('Accept', r, RequestStatus.assigned),
+                  _statusButton('In progress', r, RequestStatus.inProgress),
+                  _statusButton('Resolved', r, RequestStatus.resolved),
+                  _statusButton('Reject', r, RequestStatus.rejected),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _statusButton(String label, RequestModel r, RequestStatus s) {
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: _green,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      onPressed: () => _setStatus(r, s),
+      child: Text(label),
+    );
+  }
+
+  void _onNavTap(int index) {
+    if (index == 3) {
+      profile(context);
+      return;
+    }
+    setState(() => _navIndex = index);
+    if (index == 0) _load();
+  }
+
+  
+
+  @override
+  Widget build(BuildContext context) {
+    final user = AuthManager.instance.currentUser;
+    final name = user?.name ?? '';
+    final tasks = _openTasks;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF6F8F7),
+      bottomNavigationBar: MentaraBottomNav(
+        currentIndex: _navIndex,
+        onTap: _onNavTap,
+        requestsLabel: 'Tasks',
+        badgeStream: _pendingStream,
+      ),
+      body: _navIndex == 1
+          ? const TasksScreen()
+          : _navIndex == 2
+          ? const TechnicianNotificationsScreen()
+          : SafeArea(
+              child: _loading
+                  ? const Center(
+                      child: CircularProgressIndicator(color: _green),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _load,
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 14,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _header(name),
+                            const SizedBox(height: 20),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: MetricCard(
+                                    count: _count(RequestStatus.assigned),
+                                    label: 'Assigned to you',
+                                    icon: Icons.schedule_rounded,
+                                    iconColor: const Color(0xFFB8722E),
+                                    badgeBackgroundColor: const Color(
+                                      0xFFFDF3E7,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: MetricCard(
+                                    count: _count(RequestStatus.inProgress),
+                                    label: 'Active work',
+                                    icon: Icons.handyman_outlined,
+                                    iconColor: const Color(0xFF3B739E),
+                                    badgeBackgroundColor: const Color(
+                                      0xFFEAF2F8,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: MetricCard(
+                                    count: _count(RequestStatus.resolved),
+                                    label: 'Completed',
+                                    icon: Icons.check_rounded,
+                                    iconColor: const Color(0xFF2E7D5B),
+                                    badgeBackgroundColor: const Color(
+                                      0xFFE8F5EE,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            _banner(),
+
+                            const SizedBox(height: 12),
+
+                            const Text(
+                              "Recent tasks",
+                              style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w700,
+                                color: _ink,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            if (tasks.isEmpty)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 20),
+                                child: Center(
+                                  child: Text(
+                                    'No tasks right now',
+                                    style: TextStyle(color: _muted),
+                                  ),
+                                ),
+                              ),
+                            ...tasks
+                                .take(3)
+                                .map(
+                                  (r) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: RecentRequestCard(
+                                      request: r,
+                                      onTap: () => _openRequest(r),
+                                    ),
+                                  ),
+                                ),
+                            const SizedBox(height: 16),
+                          ],
+                        ),
+                      ),
+                    ),
+            ),
+    );
+  }
+
+  Widget _header(String name) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        'Ready for the day,\n $name?',
+        style: const TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
+          color: _ink,
+        ),
+      ),
+    );
+  }
+
+  Widget _banner() {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const InprogressRequests())),
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: _green,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2F5E4D),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.handyman_outlined,
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Your next fix starts here',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Open upcoming tasks, check its location and record your work.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFFA8C5B8),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: Color(0xFFA8C5B8),
+                size: 22,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+}

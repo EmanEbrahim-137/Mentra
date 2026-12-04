@@ -173,6 +173,20 @@ class NotificationService {
     await batch.commit();
   }
 
+  Future<void> deleteNotification(String id) async {
+    await FirebaseFirestore.instance
+        .collection('notifications')
+        .doc(id)
+        .delete();
+  }
+
+  Future<void> clearAll() async {
+    final items = List<AppNotification>.from(notifications.value);
+    for (final n in items) {
+      await deleteNotification(n.id);
+    }
+  }
+
   void _listenToFeed(UserModel user) {
     _feedLoaded = false;
     _feedSub = FirebaseFirestore.instance

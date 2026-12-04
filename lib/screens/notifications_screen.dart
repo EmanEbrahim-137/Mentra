@@ -38,20 +38,12 @@ class NotificationsScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
+        automaticallyImplyLeading: false,
         foregroundColor: _ink,
         title: const Text(
           'Notifications',
           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
         ),
-        actions: [
-          TextButton(
-            onPressed: service.markAllRead,
-            child: const Text(
-              'Mark all read',
-              style: TextStyle(color: _green, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
       ),
       body: ValueListenableBuilder<List<AppNotification>>(
         valueListenable: service.notifications,

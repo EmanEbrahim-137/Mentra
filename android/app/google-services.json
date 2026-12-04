@@ -1,26 +1,51 @@
 {
   "project_info": {
-    "project_number": "911408032561",
-    "project_id": "mentra-f86c2",
-    "storage_bucket": "mentra-f86c2.firebasestorage.app"
+    "project_number": "297715998380",
+    "project_id": "mentara-app-7f9c6",
+    "storage_bucket": "mentara-app-7f9c6.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:911408032561:android:86040bd33b5223a6c71e10",
+        "mobilesdk_app_id": "1:297715998380:android:906e72d2f62d9c80e14909",
         "android_client_info": {
           "package_name": "com.example.maintera"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "297715998380-heu34g3uk1n3rfk2t0vvah2k1b8mi8un.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.maintera",
+            "certificate_hash": "716a600ce5a1213fa56fbc9a3eb720d3db245c36"
+          }
+        },
+        {
+          "client_id": "297715998380-c5lmdnt0bkcagn157id5fq2g85akqe2a.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
-          "current_key": "AIzaSyC-9Df4SMPJ20jTO0trMZHIHxt96NGUN3o"
+          "current_key": "AIzaSyBms9tpsyJyu8m4ugl6DWuipWhG4uVKiHY"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "297715998380-c5lmdnt0bkcagn157id5fq2g85akqe2a.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "297715998380-96e00uqkrdj9i4ab5q9qq6dv98tk4pvm.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.maintera"
+              }
+            }
+          ]
         }
       }
     }

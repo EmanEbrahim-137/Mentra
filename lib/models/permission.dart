@@ -5,8 +5,6 @@ enum AppPermission {
   viewAllRequests,
   assignWorkOrders,
   completeWorkOrders,
-  browseEquipment,
-  editEquipment,
   manageFacility,
   manageUserPermissions,
   exportAnalytics,

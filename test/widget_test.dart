@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maintera/main.dart';
 import 'package:maintera/models/role_model.dart';
-import 'package:maintera/screens/home_dashboard_screen.dart';
+import 'package:maintera/screens/employee_screen_home.dart';
 import 'package:maintera/services/auth_manager.dart';
 import 'package:maintera/widgets/app_button.dart';
 
@@ -228,7 +228,7 @@ void main() {
       // Verify Employee specific screen restricts access for this non-employee:
       await tester.pumpWidget(
         const MaterialApp(
-          home: HomeDashboardScreen(),
+          home: EmployeeScreenHome(),
         ),
       );
       await tester.pumpAndSettle();

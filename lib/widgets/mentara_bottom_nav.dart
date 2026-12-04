@@ -5,10 +5,15 @@ class MentaraBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
+  final String requestsLabel;
+  final Stream<int>? badgeStream;
+
   const MentaraBottomNav({
     super.key,
     required this.currentIndex,
     required this.onTap,
+    this.requestsLabel = 'Requests',
+    this.badgeStream,
   });
 
   @override
@@ -22,16 +27,11 @@ class MentaraBottomNav extends StatelessWidget {
       _NavItem(
         icon: Icons.assignment_outlined,
         activeIcon: Icons.assignment_rounded,
-        label: 'Requests',
-      ),
-      _NavItem(
-        icon: Icons.local_laundry_service_outlined,
-        activeIcon: Icons.local_laundry_service_rounded,
-        label: 'Equipment',
+        label: requestsLabel,
       ),
       _NavItem(
         icon: Icons.notifications_outlined,
-        activeIcon: Icons.notifications_rounded,
+        activeIcon: Icons.notifications_active,
         label: 'Notifications',
       ),
       _NavItem(
@@ -94,40 +94,7 @@ class MentaraBottomNav extends StatelessWidget {
                               ),
                             ),
                           ),
-                        if (index == 3)
-                          ValueListenableBuilder<int>(
-                            valueListenable:
-                                NotificationService.instance.unreadCount,
-                            builder: (context, count, _) {
-                              if (count == 0) return const SizedBox.shrink();
-                              return Positioned(
-                                top: -5,
-                                right: -8,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                    vertical: 1,
-                                  ),
-                                  constraints: const BoxConstraints(
-                                    minWidth: 16,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFD9534F),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    count > 9 ? '9+' : '$count',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
+                        if (index == 2) _badge(),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -146,6 +113,45 @@ class MentaraBottomNav extends StatelessWidget {
               ),
             );
           }),
+        ),
+      ),
+    );
+  }
+
+  Widget _badge() {
+    final stream = badgeStream;
+    if (stream != null) {
+      return StreamBuilder<int>(
+        stream: stream,
+        builder: (context, snap) => _bubble(snap.data ?? 0),
+      );
+    }
+    return ValueListenableBuilder<int>(
+      valueListenable: NotificationService.instance.unreadCount,
+      builder: (context, count, _) => _bubble(count),
+    );
+  }
+
+  Widget _bubble(int count) {
+    if (count == 0) return const SizedBox.shrink();
+    return Positioned(
+      top: -5,
+      right: -8,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        constraints: const BoxConstraints(minWidth: 16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFD9534F),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          count > 9 ? '9+' : '$count',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 9.5,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     );

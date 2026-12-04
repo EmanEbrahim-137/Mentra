@@ -12,10 +12,8 @@ import 'login_screen.dart';
 class RoleSelectionScreen extends StatefulWidget {
   final RoleService roleService;
 
-  const RoleSelectionScreen({
-    super.key,
-    RoleService? roleService,
-  }) : roleService = roleService ?? const _DefaultRoleServiceFactory();
+  const RoleSelectionScreen({super.key, RoleService? roleService})
+    : roleService = roleService ?? const _DefaultRoleServiceFactory();
 
   @override
   State<RoleSelectionScreen> createState() => _RoleSelectionScreenState();
@@ -25,16 +23,31 @@ class _DefaultRoleServiceFactory implements RoleService {
   const _DefaultRoleServiceFactory();
 
   @override
-  Future<List<RoleModel>> getAvailableRoles() => RoleServiceImpl().getAvailableRoles();
+  Future<List<RoleModel>> getAvailableRoles() =>
+      RoleServiceImpl().getAvailableRoles();
 
   @override
-  Future<bool> selectRole(String roleId) => RoleServiceImpl().selectRole(roleId);
+  Future<bool> selectRole(String roleId) =>
+      RoleServiceImpl().selectRole(roleId);
 }
 
 class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   List<RoleModel> _roles = [];
   String? _selectedRoleId;
   bool _isLoading = true;
+  String? _specialty;
+
+  final List<String> _specialties = const [
+    'Air conditioning',
+    'Electrical',
+    'Plumbing',
+    'Elevators & doors',
+    'General facility',
+  ];
+
+  bool get _isTechnician =>
+      _selectedRoleId != null &&
+      _selectedRoleId!.toLowerCase().contains('tech');
 
   @override
   void initState() {
@@ -60,6 +73,12 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
 
   Future<void> _onContinue() async {
     if (_selectedRoleId == null) return;
+    if (_isTechnician && _specialty == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please choose your specialty')),
+      );
+      return;
+    }
     final selectedRole = _roles.firstWhere((r) => r.id == _selectedRoleId);
 
     await widget.roleService.selectRole(_selectedRoleId!);
@@ -67,11 +86,9 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
     if (!mounted) return;
 
     // Navigate to Login Screen with the selected role
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => LoginScreen(role: selectedRole),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => LoginScreen(role: selectedRole, specialty: _specialty)));
   }
 
   @override
@@ -91,7 +108,10 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                     child: CircularProgressIndicator(color: AppColors.primary),
                   )
                 : SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24.0,
+                      vertical: 16.0,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -155,7 +175,22 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                         }),
 
                         const SizedBox(height: 8),
-
+                        if (_isTechnician) ...[
+                          DropdownButtonFormField<String>(
+                            value: _specialty,
+                            hint: const Text('Choose your specialty'),
+                            items: _specialties
+                                .map(
+                                  (s) => DropdownMenuItem(
+                                    value: s,
+                                    child: Text(s),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) => setState(() => _specialty = v),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
                         // Continue CTA Button
                         ContinueButton(
                           isEnabled: isSelected,

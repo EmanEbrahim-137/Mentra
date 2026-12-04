@@ -13,10 +13,12 @@ import 'workspace_router.dart';
 
 class SignUpScreen extends StatefulWidget {
   final RoleModel role;
+  final String? specialty;
 
   const SignUpScreen({
     super.key,
     required this.role,
+    this.specialty,
   });
 
   @override
@@ -76,6 +78,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       email: email,
       password: password,
       role: widget.role,
+      specialty: widget.specialty,
     );
 
     if (!mounted) return;
