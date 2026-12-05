@@ -1,15 +1,16 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:maintera/screens/inprogress_requests.dart';
-import 'package:maintera/screens/tasks_screen.dart';
-import 'package:maintera/screens/techncian_notifications.dart';
+import 'package:maintera/screens/techncian/inprogress_requests.dart';
+import 'package:maintera/screens/techncian/tasks_screen.dart';
+import 'package:maintera/screens/techncian/techncian_notifications.dart';
 import 'package:maintera/widgets/Profile.dart';
 import 'package:maintera/widgets/mentara_bottom_nav.dart';
-import '../models/request_model.dart';
-import '../services/auth_manager.dart';
-import '../services/request_service.dart';
-import '../widgets/metric_card.dart';
-import '../widgets/recent_request_card.dart';
+import '../../models/request_model.dart';
+import '../../services/auth_manager.dart';
+import '../../services/request_service.dart';
+import '../../widgets/metric_card.dart';
+import '../../widgets/recent_request_card.dart';
+import '../../widgets/technician_review_sheet.dart';
 
 /// Technician home. Same look as the employee home, but the data is the
 /// work to do: assigned, active and completed requests. Changing a
@@ -33,9 +34,24 @@ class _TechnicianScreenState extends State<TechnicianScreen> {
 
   final Stream<int> _pendingStream = FirebaseFirestore.instance
       .collection('requests')
-      .where('status', isEqualTo: 'awaitingReview')
       .snapshots()
-      .map((s) => s.docs.length);
+      .map((snap) {
+        final user = AuthManager.instance.currentUser;
+        final uid = user?.id;
+        final email = user?.email.trim().toLowerCase() ?? '';
+        return snap.docs.where((doc) {
+          final data = doc.data();
+          if (data['status'] != RequestStatus.assigned.name) return false;
+          final byId = data['assignedTechnicianId'] == uid;
+          final byEmail =
+              email.isNotEmpty &&
+              (data['assignedTechnicianEmail'] as String? ?? '')
+                      .trim()
+                      .toLowerCase() ==
+                  email;
+          return byId || byEmail;
+        }).length;
+      });
 
   @override
   void initState() {
@@ -43,23 +59,11 @@ class _TechnicianScreenState extends State<TechnicianScreen> {
     _load();
   }
 
-  String? _specialty;
-
   Future<void> _load() async {
-    final uid = AuthManager.instance.currentUser?.id;
-    if (uid != null && _specialty == null) {
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .get();
-      _specialty = doc.data()?['specialty'] as String?;
-    }
     final list = await _service.getAllRequests();
     if (!mounted) return;
     setState(() {
-      _all = _specialty == null
-          ? list
-          : list.where((r) => r.category == _specialty).toList();
+      _all = list;
       _loading = false;
     });
   }
@@ -67,7 +71,7 @@ class _TechnicianScreenState extends State<TechnicianScreen> {
   List<RequestModel> get _openTasks => _all
       .where(
         (r) =>
-            r.status != RequestStatus.resolved &&
+            r.status != RequestStatus.completed &&
             r.status != RequestStatus.rejected,
       )
       .toList();
@@ -90,6 +94,16 @@ class _TechnicianScreenState extends State<TechnicianScreen> {
     if (!mounted) return;
     _toast('${r.code} updated');
     _load();
+  }
+
+  Future<void> _submitReview(RequestModel r) async {
+    Navigator.of(context).pop();
+    final submitted = await TechnicianReviewSheet.show(context, r);
+    if (!mounted) return;
+    if (submitted == true) {
+      _toast('${r.code} submitted for review');
+      _load();
+    }
   }
 
   void _openRequest(RequestModel r) {
@@ -131,22 +145,42 @@ class _TechnicianScreenState extends State<TechnicianScreen> {
                 'From: ${r.createdByName ?? r.createdByEmail ?? ''}',
                 style: const TextStyle(fontSize: 12, color: _muted),
               ),
+              if ((r.reworkReason ?? '').trim().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Rework requested: ${r.reworkReason}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFB85C00),
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _statusButton('Accept', r, RequestStatus.assigned),
-                  _statusButton('In progress', r, RequestStatus.inProgress),
-                  _statusButton('Resolved', r, RequestStatus.resolved),
-                  _statusButton('Reject', r, RequestStatus.rejected),
-                ],
-              ),
+              if (_actionButtons(r).isEmpty)
+                Text(
+                  r.status == RequestStatus.awaitingReview
+                      ? 'Submitted for manager review.'
+                      : 'Status: ${r.statusLabel}',
+                  style: const TextStyle(fontSize: 12.5, color: _muted),
+                )
+              else
+                Wrap(spacing: 8, runSpacing: 8, children: _actionButtons(r)),
             ],
           ),
         );
       },
     );
+  }
+
+  List<Widget> _actionButtons(RequestModel r) {
+    if (r.status == RequestStatus.assigned) {
+      return [_statusButton('Start work', r, RequestStatus.inProgress)];
+    }
+    if (r.status == RequestStatus.inProgress) {
+      return [_statusButton('Submit review', r, RequestStatus.awaitingReview)];
+    }
+    return const [];
   }
 
   Widget _statusButton(String label, RequestModel r, RequestStatus s) {
@@ -156,7 +190,9 @@ class _TechnicianScreenState extends State<TechnicianScreen> {
         foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      onPressed: () => _setStatus(r, s),
+      onPressed: () => s == RequestStatus.awaitingReview
+          ? _submitReview(r)
+          : _setStatus(r, s),
       child: Text(label),
     );
   }
@@ -169,8 +205,6 @@ class _TechnicianScreenState extends State<TechnicianScreen> {
     setState(() => _navIndex = index);
     if (index == 0) _load();
   }
-
-  
 
   @override
   Widget build(BuildContext context) {
@@ -236,7 +270,7 @@ class _TechnicianScreenState extends State<TechnicianScreen> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: MetricCard(
-                                    count: _count(RequestStatus.resolved),
+                                    count: _count(RequestStatus.completed),
                                     label: 'Completed',
                                     icon: Icons.check_rounded,
                                     iconColor: const Color(0xFF2E7D5B),
@@ -371,5 +405,4 @@ class _TechnicianScreenState extends State<TechnicianScreen> {
       ),
     );
   }
-
 }

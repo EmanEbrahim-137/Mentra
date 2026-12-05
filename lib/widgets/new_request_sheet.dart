@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:maintera/core/constants/app_colors.dart';
+import '../models/equipment_model.dart';
 import '../models/request_model.dart';
 import '../services/auth_manager.dart';
+import '../services/equipment_service.dart';
 import '../services/request_service.dart';
 
 class NewMaintenanceRequestSheet extends StatefulWidget {
@@ -30,6 +32,7 @@ class _NewMaintenanceRequestSheetState
   static const _green = Color(0xFF234B3C);
 
   final RequestService _requestService = RequestServiceImpl();
+  final EquipmentService _equipmentService = EquipmentService();
   final _formKey = GlobalKey<FormState>();
 
   final _locationController = TextEditingController();
@@ -52,6 +55,43 @@ class _NewMaintenanceRequestSheetState
   String _category = 'Air conditioning';
   String _priority = 'Medium';
 
+  List<EquipmentModel> _equipment = [];
+  bool _equipmentLoading = true;
+  String? _equipmentError;
+  String _selectedEquipmentId = 'none';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEquipment();
+  }
+
+  Future<void> _loadEquipment() async {
+    try {
+      final list = await _equipmentService.getAllEquipment();
+      if (!mounted) return;
+      setState(() {
+        _equipment = list;
+        _equipmentLoading = false;
+        _equipmentError = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _equipmentLoading = false;
+        _equipmentError = 'Could not load equipment list.';
+      });
+    }
+  }
+
+  EquipmentModel? get _selectedEquipment {
+    if (_selectedEquipmentId == 'none') return null;
+    for (final item in _equipment) {
+      if (item.id == _selectedEquipmentId) return item;
+    }
+    return null;
+  }
+
   @override
   void dispose() {
     _locationController.dispose();
@@ -62,16 +102,15 @@ class _NewMaintenanceRequestSheetState
 
   InputDecoration _fieldDecoration(String hint) {
     OutlineInputBorder border(Color c) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: c),
-        );
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: c),
+    );
     return InputDecoration(
       hintText: hint,
       hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF98A7A0)),
       filled: true,
       fillColor: Colors.white,
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       border: border(_border),
       enabledBorder: border(_border),
       focusedBorder: border(_green),
@@ -103,8 +142,12 @@ class _NewMaintenanceRequestSheetState
     );
   }
 
-  Widget _sectionHeader(String number, String title, String subtitle,
-      IconData icon) {
+  Widget _sectionHeader(
+    String number,
+    String title,
+    String subtitle,
+    IconData icon,
+  ) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -160,11 +203,16 @@ class _NewMaintenanceRequestSheetState
       initialValue: value,
       isExpanded: true,
       icon: const Icon(Icons.keyboard_arrow_down_rounded),
-      style: const TextStyle(fontSize: 13.5, color:Colors.black),
+      style: const TextStyle(fontSize: 13.5, color: Colors.black),
       decoration: _fieldDecoration(''),
       dropdownColor: AppColors.textLink,
       items: items
-          .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+          .map(
+            (e) => DropdownMenuItem(
+              value: e,
+              child: Text(e, style: const TextStyle(color: Colors.black)),
+            ),
+          )
           .toList(),
       onChanged: (v) {
         if (v != null) onChanged(v);
@@ -181,31 +229,37 @@ class _NewMaintenanceRequestSheetState
     final now = DateTime.now();
     final newCode = 'MR-${now.millisecondsSinceEpoch % 100000}';
     final user = AuthManager.instance.currentUser;
+    final selectedEquipment = _selectedEquipment;
 
     final newRequest = RequestModel(
       id: now.millisecondsSinceEpoch.toString(),
       code: newCode,
       title: _titleController.text.trim(),
-      location:
-          '$_building · $_floor · ${_locationController.text.trim()}',
+      location: '$_building · $_floor · ${_locationController.text.trim()}',
       timeAgo: 'Just now',
       createdAt: now,
-      status: RequestStatus.awaitingReview,
+      status: RequestStatus.newRequest,
       icon: _categories[_category] ?? Icons.build_outlined,
       category: _category,
       priority: _priority,
       description: _descriptionController.text.trim(),
       createdByEmail: user?.email,
       createdByName: user?.name,
+      createdByDepartment: user?.department,
+      equipmentId: selectedEquipment?.id,
+      equipmentName: selectedEquipment?.name,
+      equipmentCode: selectedEquipment?.assetCode,
+      equipmentDepartment: selectedEquipment?.department,
+      equipmentLocation: selectedEquipment?.location,
     );
 
     try {
       await _requestService.addRequest(newRequest);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not submit request: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not submit request: $e')));
       return;
     }
 
@@ -216,9 +270,7 @@ class _NewMaintenanceRequestSheetState
       SnackBar(
         backgroundColor: _green,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         content: Text(
           'Request $newCode submitted to Facility Manager!',
           style: const TextStyle(
@@ -235,9 +287,7 @@ class _NewMaintenanceRequestSheetState
     final viewInsets = MediaQuery.of(context).viewInsets;
 
     return Container(
-      margin: EdgeInsets.only(
-        top: MediaQuery.of(context).size.height * 0.06,
-      ),
+      margin: EdgeInsets.only(top: MediaQuery.of(context).size.height * 0.06),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -298,8 +348,12 @@ class _NewMaintenanceRequestSheetState
             child: Form(
               key: _formKey,
               child: SingleChildScrollView(
-                padding:
-                    EdgeInsets.fromLTRB(20, 16, 20, viewInsets.bottom + 20),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  16,
+                  20,
+                  viewInsets.bottom + 20,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -321,8 +375,7 @@ class _NewMaintenanceRequestSheetState
                               _dropdown(
                                 value: _building,
                                 items: _buildings,
-                                onChanged: (v) =>
-                                    setState(() => _building = v),
+                                onChanged: (v) => setState(() => _building = v),
                               ),
                             ],
                           ),
@@ -353,6 +406,64 @@ class _NewMaintenanceRequestSheetState
                         'e.g. Hall 302, next to the main stairs',
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    _label('Affected equipment (optional)'),
+                    if (_equipmentLoading)
+                      Container(
+                        height: 46,
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: _border),
+                        ),
+                        child: const Text(
+                          'Loading equipment...',
+                          style: TextStyle(fontSize: 12.5, color: _muted),
+                        ),
+                      )
+                    else
+                      DropdownButtonFormField<String>(
+                        initialValue: _selectedEquipmentId,
+                        isExpanded: true,
+                        icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                        style: const TextStyle(fontSize: 13, color: _ink),
+                        decoration: _fieldDecoration(''),
+                        dropdownColor: Colors.white,
+                        items: [
+                          const DropdownMenuItem(
+                            value: 'none',
+                            child: Text(
+                              'No specific equipment',
+                              style: TextStyle(color: _ink),
+                            ),
+                          ),
+                          ..._equipment.map(
+                            (item) => DropdownMenuItem(
+                              value: item.id,
+                              child: Text(
+                                '${item.name} · ${item.assetCode}',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: _ink),
+                              ),
+                            ),
+                          ),
+                        ],
+                        onChanged: (value) => setState(
+                          () => _selectedEquipmentId = value ?? 'none',
+                        ),
+                      ),
+                    if (_equipmentError != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        _equipmentError!,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFFB42318),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 20),
                     const Divider(height: 1, color: Color(0xFFF0F3F1)),
                     const SizedBox(height: 20),
@@ -386,8 +497,7 @@ class _NewMaintenanceRequestSheetState
                         final selected = _priority == p;
                         return Expanded(
                           child: Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 3),
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
                             child: InkWell(
                               onTap: () => setState(() => _priority = p),
                               borderRadius: BorderRadius.circular(12),

@@ -13,6 +13,11 @@ setGlobalOptions({region: "europe-west1"});
 const STAFF_ROLES = ["technician", "supervisor", "facility_manager"];
 
 const STATUS_MESSAGES = {
+  approved: {
+    title: (code) => `Request ${code} approved`.replace("  ", " ").trim(),
+    body: (title) => `"${title}" was approved and is awaiting assignment.`,
+    type: "request_approved",
+  },
   assigned: {
     title: (code) => `Request ${code} accepted`.replace("  ", " ").trim(),
     body: (title) => `"${title}" was accepted.`,
@@ -22,6 +27,11 @@ const STATUS_MESSAGES = {
     title: (code) => `Request ${code} rejected`.replace("  ", " ").trim(),
     body: (title) => `"${title}" was rejected.`,
     type: "request_rejected",
+  },
+  completed: {
+    title: (code) => `Request ${code} completed`.replace("  ", " ").trim(),
+    body: (title) => `"${title}" has been completed.`,
+    type: "request_completed",
   },
   resolved: {
     title: (code) => `Request ${code} completed`.replace("  ", " ").trim(),

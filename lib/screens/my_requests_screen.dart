@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:maintera/core/constants/app_colors.dart';
-import '../models/permission.dart';
 import '../models/request_model.dart';
-import '../services/auth_manager.dart';
 import '../services/request_service.dart';
 import '../widgets/new_request_sheet.dart';
 
@@ -57,11 +55,11 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     return _allRequests.where((request) {
       // Tab filter
       if (_selectedTab == 0 &&
-          (request.status == RequestStatus.resolved ||
+          (request.status == RequestStatus.completed ||
               request.status == RequestStatus.rejected)) {
         return false;
       }
-      if (_selectedTab == 2 && request.status != RequestStatus.resolved) {
+      if (_selectedTab == 2 && request.status != RequestStatus.completed) {
         return false;
       }
 
@@ -93,7 +91,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     return _allRequests
         .where(
           (r) =>
-              r.status != RequestStatus.resolved &&
+              r.status != RequestStatus.completed &&
               r.status != RequestStatus.rejected,
         )
         .length;
@@ -547,155 +545,94 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     );
   }
 
-  bool get _canUpdateStatus => AuthManager.instance.hasAnyPermission([
-    AppPermission.assignWorkOrders,
-    AppPermission.completeWorkOrders,
-  ]);
-
-  Future<void> _showStatusSheet(RequestModel request) async {
-    final status = await showModalBottomSheet<RequestStatus>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: Text(
-                'Update ${request.code}',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-            for (final s in RequestStatus.values)
-              ListTile(
-                leading: Icon(
-                  s == request.status
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_off,
-                ),
-                title: Text(
-                  RequestModel(
-                    id: '',
-                    code: '',
-                    title: '',
-                    location: '',
-                    timeAgo: '',
-                    status: s,
-                    icon: Icons.circle,
-                  ).statusLabel,
-                ),
-                onTap: () => Navigator.of(context).pop(s),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (status == null || status == request.status) return;
-    try {
-      await _requestService.updateStatus(request.id, status);
-      await _loadRequests();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not update status: $e')));
-    }
-  }
-
   Widget _buildRequestCard(RequestModel request) {
-    return GestureDetector(
-      onTap: _canUpdateStatus ? () => _showStatusSheet(request) : null,
-      child: Container(
-        padding: const EdgeInsets.all(14.0),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE8ECE9), width: 1.0),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Icon box
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0F4F2),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                request.icon,
-                size: 20,
-                color: const Color(0xFF4A6157),
-              ),
+    return Container(
+      padding: const EdgeInsets.all(14.0),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE8ECE9), width: 1.0),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Icon box
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0F4F2),
+              borderRadius: BorderRadius.circular(12),
             ),
-            const SizedBox(width: 12),
+            child: Icon(request.icon, size: 20, color: const Color(0xFF4A6157)),
+          ),
+          const SizedBox(width: 12),
 
-            // Details
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    request.title,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF1A2E26),
-                    ),
+          // Details
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  request.title,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1A2E26),
                   ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.location_on_outlined,
-                        size: 13,
-                        color: Color(0xFF7D8E87),
-                      ),
-                      const SizedBox(width: 3),
-                      Expanded(
-                        child: Text(
-                          request.location,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: Color(0xFF7D8E87),
-                          ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on_outlined,
+                      size: 13,
+                      color: Color(0xFF7D8E87),
+                    ),
+                    const SizedBox(width: 3),
+                    Expanded(
+                      child: Text(
+                        request.location,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFF7D8E87),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    request.timeAgoText,
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      color: Color(0xFF99A8A1),
                     ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(width: 8),
-
-            // Status Badge
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: request.statusBackgroundColor,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                request.statusLabel,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: request.statusTextColor,
+                  ],
                 ),
+                const SizedBox(height: 3),
+                Text(
+                  request.timeAgoText,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: Color(0xFF99A8A1),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(width: 8),
+
+          // Status Badge
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: request.statusBackgroundColor,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              request.statusLabel,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: request.statusTextColor,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

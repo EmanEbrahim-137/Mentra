@@ -24,22 +24,10 @@ class RoleServiceImpl implements RoleService {
       icon: Icons.handyman_outlined,
     ),
     RoleModel(
-      id: 'supervisor',
-      title: AppStrings.roleSupervisorTitle,
-      subtitle: AppStrings.roleSupervisorSubtitle,
-      icon: Icons.assignment_outlined,
-    ),
-    RoleModel(
       id: 'facility_manager',
       title: AppStrings.roleFacilityManagerTitle,
       subtitle: AppStrings.roleFacilityManagerSubtitle,
       icon: Icons.domain_rounded,
-    ),
-    RoleModel(
-      id: 'super_admin',
-      title: AppStrings.roleSuperAdminTitle,
-      subtitle: AppStrings.roleSuperAdminSubtitle,
-      icon: Icons.verified_user_outlined,
     ),
   ];
 

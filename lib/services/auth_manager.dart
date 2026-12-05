@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/permission.dart';
 import '../models/role_model.dart';
 import '../models/user_model.dart';
@@ -40,6 +41,17 @@ class AuthManager {
   // ===========================================================================
   // Authorization Table: Role-Based Access Control (RBAC)
   // ===========================================================================
+  static const Set<AppPermission> _managementPermissions = {
+    AppPermission.createMaintenanceRequest,
+    AppPermission.viewOwnRequests,
+    AppPermission.viewAllRequests,
+    AppPermission.assignWorkOrders,
+    AppPermission.completeWorkOrders,
+    AppPermission.manageFacility,
+    AppPermission.manageUserPermissions,
+    AppPermission.exportAnalytics,
+  };
+
   static const Map<String, Set<AppPermission>> _rolePermissions = {
     'employee': {
       AppPermission.createMaintenanceRequest,
@@ -50,34 +62,18 @@ class AuthManager {
       AppPermission.viewAllRequests,
       AppPermission.completeWorkOrders,
     },
-    'supervisor': {
-      AppPermission.createMaintenanceRequest,
-      AppPermission.viewOwnRequests,
-      AppPermission.viewAllRequests,
-      AppPermission.assignWorkOrders,
-      AppPermission.completeWorkOrders,
-      AppPermission.exportAnalytics,
-    },
-    'facility_manager': {
-      AppPermission.createMaintenanceRequest,
-      AppPermission.viewOwnRequests,
-      AppPermission.viewAllRequests,
-      AppPermission.assignWorkOrders,
-      AppPermission.completeWorkOrders,
-      AppPermission.manageFacility,
-      AppPermission.exportAnalytics,
-    },
-    'super_admin': {
-      AppPermission.createMaintenanceRequest,
-      AppPermission.viewOwnRequests,
-      AppPermission.viewAllRequests,
-      AppPermission.assignWorkOrders,
-      AppPermission.completeWorkOrders,
-      AppPermission.manageFacility,
-      AppPermission.manageUserPermissions,
-      AppPermission.exportAnalytics,
-    },
+    'supervisor': _managementPermissions,
+    'facility_manager': _managementPermissions,
+    'super_admin': _managementPermissions,
   };
+
+  static String normalizeRoleId(String roleId) {
+    final lower = roleId.trim().toLowerCase();
+    if (lower == 'manager' || lower == 'supervisor' || lower == 'super_admin') {
+      return 'facility_manager';
+    }
+    return lower;
+  }
 
   // ===========================================================================
   // Authentication Methods (Firebase)
@@ -99,9 +95,15 @@ class AuthManager {
 
       final doc = await _db.collection('users').doc(user.uid).get();
       final data = doc.data();
-      final savedRoleId = (data?['roleId'] as String?) ?? role.id;
+      if (data?['isActive'] == false) {
+        await _auth.signOut();
+        return const AuthResult.failure(
+          'This account has been deactivated. Contact your Facility Manager.',
+        );
+      }
 
-      if (savedRoleId != role.id) {
+      final savedRoleId = (data?['roleId'] as String?) ?? role.id;
+      if (normalizeRoleId(savedRoleId) != normalizeRoleId(role.id)) {
         await _auth.signOut();
         return AuthResult.failure(
           'This account is registered as "$savedRoleId", not "${role.id}". Please choose the correct role.',
@@ -118,16 +120,20 @@ class AuthManager {
         );
       }
 
+      final department =
+          (data?['department'] as String?) ?? 'Northstar HQ · ${role.title}';
       _currentUser = UserModel(
         id: user.uid,
         name: (data?['name'] as String?) ?? (user.displayName ?? 'User'),
         email: user.email ?? email.trim(),
-        department: 'Northstar HQ · ${role.title}',
+        department: department,
         role: role,
+        specialty: savedSpecialty,
         token: user.uid,
       );
       authNotifier.value = _currentUser;
       NotificationService.instance.onLogin(_currentUser!);
+      await _persistAuth(_currentUser!);
       return const AuthResult.success();
     } on FirebaseAuthException catch (e) {
       return AuthResult.failure(_friendlyError(e));
@@ -157,25 +163,47 @@ class AuthManager {
           ? name.trim()
           : _deriveNameFromEmail(email);
 
+      final userEmail = user.email ?? email.trim();
+      final preProvisioned = await _findUserByEmail(userEmail);
+      if (preProvisioned != null &&
+          preProvisioned.data()['isActive'] == false) {
+        await user.delete();
+        return const AuthResult.failure(
+          'This account has been deactivated. Contact your Facility Manager.',
+        );
+      }
+      final inheritedDepartment =
+          (preProvisioned?.data()['department'] as String?) ??
+          'Northstar HQ · ${role.title}';
+      final inheritedSpecialty =
+          specialty ?? (preProvisioned?.data()['specialty'] as String?);
+
       await user.updateDisplayName(cleanName);
       await _db.collection('users').doc(user.uid).set({
         'name': cleanName,
-        'email': user.email ?? email.trim(),
-        if (specialty != null) 'specialty': specialty,
-        'roleId': role.id,
+        'email': userEmail,
+        if (inheritedSpecialty != null) 'specialty': inheritedSpecialty,
+        'department': inheritedDepartment,
+        'roleId': normalizeRoleId(role.id),
+        'isActive': true,
         'createdAt': FieldValue.serverTimestamp(),
       });
+      if (preProvisioned != null && preProvisioned.id != user.uid) {
+        await preProvisioned.reference.delete();
+      }
 
       _currentUser = UserModel(
         id: user.uid,
         name: cleanName,
-        email: user.email ?? email.trim(),
-        department: 'Northstar HQ · ${role.title}',
+        email: userEmail,
+        department: inheritedDepartment,
         role: role,
+        specialty: inheritedSpecialty,
         token: user.uid,
       );
       authNotifier.value = _currentUser;
       NotificationService.instance.onLogin(_currentUser!);
+      await _persistAuth(_currentUser!);
       return const AuthResult.success();
     } on FirebaseAuthException catch (e) {
       return AuthResult.failure(_friendlyError(e));
@@ -202,6 +230,7 @@ class AuthManager {
         );
         _googleReady = true;
       }
+      await GoogleSignIn.instance.signOut();
       final account = await GoogleSignIn.instance.authenticate();
       final credential = GoogleAuthProvider.credential(
         idToken: account.authentication.idToken,
@@ -212,21 +241,48 @@ class AuthManager {
       final ref = _db.collection('users').doc(user.uid);
       final doc = await ref.get();
       final data = doc.data();
+      if (data?['isActive'] == false) {
+        await signOut();
+        return const AuthResult.failure(
+          'This account has been deactivated. Contact your Facility Manager.',
+        );
+      }
 
       if (data == null) {
+        final preProvisioned = await _findUserByEmail(user.email ?? '');
+        if (preProvisioned != null &&
+            preProvisioned.data()['isActive'] == false) {
+          await signOut();
+          return const AuthResult.failure(
+            'This account has been deactivated. Contact your Facility Manager.',
+          );
+        }
+        final inheritedDepartment =
+            (preProvisioned?.data()['department'] as String?) ??
+            'Northstar HQ · ${role.title}';
+        final inheritedSpecialty =
+            specialty ?? (preProvisioned?.data()['specialty'] as String?);
         await ref.set({
           'name': user.displayName ?? _deriveNameFromEmail(user.email ?? ''),
           'email': user.email ?? '',
-          if (specialty != null) 'specialty': specialty,
-          'roleId': role.id,
+          if (inheritedSpecialty != null) 'specialty': inheritedSpecialty,
+          'department': inheritedDepartment,
+          'roleId': normalizeRoleId(role.id),
+          'isActive': true,
           'createdAt': FieldValue.serverTimestamp(),
         });
-      } else if (data['roleId'] != role.id) {
+        if (preProvisioned != null && preProvisioned.id != user.uid) {
+          await preProvisioned.reference.delete();
+        }
+      } else if (normalizeRoleId((data['roleId'] as String?) ?? '') !=
+          normalizeRoleId(role.id)) {
         await signOut();
         return AuthResult.failure(
           'This account is registered as "${data['roleId']}", not "${role.id}". Please choose the correct role.',
         );
-      }else if (data['specialty'] !=null && specialty!=null && data['specialty'] != specialty) {
+      } else if (data['specialty'] != null &&
+          specialty != null &&
+          data['specialty'] != specialty) {
         await signOut();
         return AuthResult.failure(
           'This account is registered for "${data['specialty']}", not "$specialty". Please choose the same specialty.',
@@ -237,13 +293,19 @@ class AuthManager {
         id: user.uid,
         name: (data?['name'] as String?) ?? (user.displayName ?? 'User'),
         email: user.email ?? '',
-        department: 'Northstar HQ · ${role.title}',
+        department:
+            (data?['department'] as String?) ?? 'Northstar HQ · ${role.title}',
         role: role,
+        specialty: data?['specialty'] as String?,
         token: user.uid,
       );
       authNotifier.value = _currentUser;
       NotificationService.instance.onLogin(_currentUser!);
+      await _persistAuth(_currentUser!);
       return const AuthResult.success();
+    } on GoogleSignInException catch (e) {
+      debugPrint('[AuthManager] Google sign in error: $e');
+      return _googleSignInError(e);
     } on FirebaseAuthException catch (e) {
       return AuthResult.failure(_friendlyError(e));
     } catch (e) {
@@ -251,6 +313,40 @@ class AuthManager {
       return const AuthResult.failure(
         'Google sign in did not finish. Please try again.',
       );
+    }
+  }
+
+  AuthResult _googleSignInError(GoogleSignInException e) {
+    switch (e.code) {
+      case GoogleSignInExceptionCode.canceled:
+        final description = e.description?.toLowerCase() ?? '';
+        if (description.contains('reauth')) {
+          return const AuthResult.failure(
+            'Google needs this account re-authenticated. Please try again or sign in with email.',
+          );
+        }
+        return const AuthResult.failure('Google sign-in was canceled.');
+      case GoogleSignInExceptionCode.clientConfigurationError:
+      case GoogleSignInExceptionCode.providerConfigurationError:
+        return const AuthResult.failure(
+          'Google sign-in is misconfigured. Check the Android SHA-1 and OAuth client settings.',
+        );
+      case GoogleSignInExceptionCode.uiUnavailable:
+        return const AuthResult.failure(
+          'Google sign-in is unavailable right now. Please try again.',
+        );
+      case GoogleSignInExceptionCode.userMismatch:
+        return const AuthResult.failure(
+          'Please choose the Google account for this role.',
+        );
+      case GoogleSignInExceptionCode.interrupted:
+      case GoogleSignInExceptionCode.unknownError:
+        final description = e.description?.trim() ?? '';
+        return AuthResult.failure(
+          description.isNotEmpty
+              ? 'Google sign-in failed: $description'
+              : 'Google sign-in did not finish. Please try again.',
+        );
     }
   }
 
@@ -262,6 +358,86 @@ class AuthManager {
     await _auth.signOut();
     _currentUser = null;
     authNotifier.value = null;
+    await _clearPersistedAuth();
+  }
+
+  // ===========================================================================
+  // Persistence Methods
+  // ===========================================================================
+
+  static const String _keyUserId = 'auth_user_id';
+  static const String _keyRoleId = 'auth_role_id';
+  static const String _keySpecialty = 'auth_specialty';
+
+  Future<void> _persistAuth(UserModel user) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyUserId, user.id);
+    await prefs.setString(_keyRoleId, user.role.id);
+    if (user.role.id == 'technician' && user.specialty != null) {
+      await prefs.setString(_keySpecialty, user.specialty!);
+    } else {
+      await prefs.remove(_keySpecialty);
+    }
+  }
+
+  Future<void> _clearPersistedAuth() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_keyUserId);
+    await prefs.remove(_keyRoleId);
+    await prefs.remove(_keySpecialty);
+  }
+
+  Future<Map<String, String>?> getPersistedAuth() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString(_keyUserId);
+    final roleId = prefs.getString(_keyRoleId);
+    final specialty = prefs.getString(_keySpecialty);
+    if (userId == null || roleId == null) return null;
+    return {
+      'userId': userId,
+      'roleId': roleId,
+      if (specialty != null) 'specialty': specialty,
+    };
+  }
+
+  Future<bool> restoreSession() async {
+    final persisted = await getPersistedAuth();
+    if (persisted == null) return false;
+
+    try {
+      final user = _auth.currentUser;
+      if (user == null) return false;
+
+      final doc = await _db.collection('users').doc(user.uid).get();
+      final data = doc.data();
+      if (data == null) return false;
+
+      if (data['isActive'] == false) {
+        await signOut();
+        return false;
+      }
+
+      final roleId = persisted['roleId']!;
+      final specialty = persisted['specialty'];
+      final role = RoleModel.fromId(roleId);
+
+      _currentUser = UserModel(
+        id: user.uid,
+        name: (data['name'] as String?) ?? (user.displayName ?? 'User'),
+        email: user.email ?? '',
+        department: (data['department'] as String?) ?? '',
+        role: role,
+        specialty: specialty,
+        token: user.uid,
+      );
+      authNotifier.value = _currentUser;
+      NotificationService.instance.onLogin(_currentUser!);
+      return true;
+    } catch (e) {
+      debugPrint('[AuthManager] Failed to restore session: $e');
+      await _clearPersistedAuth();
+      return false;
+    }
   }
 
   /// Send a real password reset email.
@@ -302,12 +478,13 @@ class AuthManager {
 
   Set<AppPermission> get currentPermissions {
     if (_currentUser == null) return const {};
-    return _rolePermissions[_currentUser!.role.id] ?? const {};
+    return _rolePermissions[normalizeRoleId(_currentUser!.role.id)] ?? const {};
   }
 
   bool hasPermission(AppPermission permission) {
     if (_currentUser == null) return false;
-    final permissions = _rolePermissions[_currentUser!.role.id];
+    final permissions =
+        _rolePermissions[normalizeRoleId(_currentUser!.role.id)];
     return permissions?.contains(permission) ?? false;
   }
 
@@ -323,7 +500,28 @@ class AuthManager {
 
   bool isRole(String roleId) {
     if (_currentUser == null) return false;
-    return _currentUser!.role.id.toLowerCase() == roleId.toLowerCase();
+    return normalizeRoleId(_currentUser!.role.id) == normalizeRoleId(roleId);
+  }
+
+  Future<QueryDocumentSnapshot<Map<String, dynamic>>?> _findUserByEmail(
+    String email,
+  ) async {
+    final normalized = email.trim().toLowerCase();
+    if (normalized.isEmpty) return null;
+    final snap = await _db
+        .collection('users')
+        .where('email', isEqualTo: email.trim())
+        .limit(1)
+        .get();
+    if (snap.docs.isNotEmpty) return snap.docs.first;
+    final all = await _db.collection('users').get();
+    for (final d in all.docs) {
+      if ((d.data()['email'] as String? ?? '').trim().toLowerCase() ==
+          normalized) {
+        return d;
+      }
+    }
+    return null;
   }
 
   static String _deriveNameFromEmail(String email) {

@@ -22,7 +22,8 @@ class AppStrings {
   static const String roleSupervisorSubtitle = 'Coordinate field work';
 
   static const String roleFacilityManagerTitle = 'Facility Manager';
-  static const String roleFacilityManagerSubtitle = 'Manage a facility';
+  static const String roleFacilityManagerSubtitle =
+      'Manage facility, requests, equipment & users';
 
   static const String roleSuperAdminTitle = 'Super Admin';
   static const String roleSuperAdminSubtitle = 'Manage the platform';
@@ -33,6 +34,7 @@ class AppStrings {
       'Sign in to continue to your Mentara workspace.';
   static const String workEmail = 'Work email';
   static const String workEmailHint = 'enter your work email';
+  static const String passwordHint = 'enter your password';
   static const String password = 'Password';
   static const String signInSecurely = 'Sign in securely';
   static const String roleVerifiedSecureAccess = 'Role verified secure access';

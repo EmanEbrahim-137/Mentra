@@ -250,6 +250,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 18),
                   CustomTextField(
                     label: AppStrings.password,
+                    hintText: AppStrings.passwordHint,
                     controller: _passwordController,
                     prefixIcon: Icons.lock_outline_rounded,
                     obscureText: true,

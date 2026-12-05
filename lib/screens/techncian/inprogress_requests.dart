@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../models/request_model.dart';
-import '../services/request_service.dart';
+import '../../models/request_model.dart';
+import '../../services/request_service.dart';
+import '../../widgets/technician_review_sheet.dart';
 
 /// Shows only the tasks the technician is working on (status In progress),
 /// each with a Resolved button to finish it.
@@ -30,16 +31,17 @@ class _InprogressRequestsState extends State<InprogressRequests> {
     final list = await _service.getAllRequests();
     if (!mounted) return;
     setState(() {
-      _pending =
-          list.where((r) => r.status == RequestStatus.inProgress).toList();
+      _pending = list
+          .where((r) => r.status == RequestStatus.inProgress)
+          .toList();
       _loading = false;
     });
   }
 
-  Future<void> _answer(RequestModel r, RequestStatus status) async {
-    await _service.updateStatus(r.id, status);
+  Future<void> _submitReview(RequestModel r) async {
+    final submitted = await TechnicianReviewSheet.show(context, r);
     if (!mounted) return;
-    _load();
+    if (submitted == true) _load();
   }
 
   @override
@@ -50,25 +52,33 @@ class _InprogressRequestsState extends State<InprogressRequests> {
         backgroundColor: const Color(0xFFF3F5F1),
         elevation: 0,
         iconTheme: const IconThemeData(color: _ink),
-        title: const Text('Active work',
-            style: TextStyle(
-                fontSize: 22, fontWeight: FontWeight.w800, color: _ink)),
+        title: const Text(
+          'Active work',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: _ink,
+          ),
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _pending.isEmpty
-              ? const Center(
-                  child: Text('No tasks in progress',
-                      style: TextStyle(color: _muted)))
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.all(20),
-                    itemCount: _pending.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
-                    itemBuilder: (_, i) => _card(_pending[i]),
-                  ),
-                ),
+          ? const Center(
+              child: Text(
+                'No tasks in progress',
+                style: TextStyle(color: _muted),
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView.separated(
+                padding: const EdgeInsets.all(20),
+                itemCount: _pending.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                itemBuilder: (_, i) => _card(_pending[i]),
+              ),
+            ),
     );
   }
 
@@ -83,19 +93,38 @@ class _InprogressRequestsState extends State<InprogressRequests> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(r.title,
-              style: const TextStyle(
-                  fontSize: 14.5, fontWeight: FontWeight.w700, color: _ink)),
+          Text(
+            r.title,
+            style: const TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w700,
+              color: _ink,
+            ),
+          ),
           const SizedBox(height: 5),
-          Text(r.location,
-              style: const TextStyle(fontSize: 12, color: _muted)),
+          Text(r.location, style: const TextStyle(fontSize: 12, color: _muted)),
           const SizedBox(height: 3),
-          Text('${r.code} · ${r.timeAgo}',
-              style: const TextStyle(fontSize: 11, color: _muted)),
+          Text(
+            '${r.code} · ${r.timeAgo}',
+            style: const TextStyle(fontSize: 11, color: _muted),
+          ),
           if ((r.description ?? '').isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(r.description!,
-                style: const TextStyle(fontSize: 12.5, color: _ink)),
+            Text(
+              r.description!,
+              style: const TextStyle(fontSize: 12.5, color: _ink),
+            ),
+          ],
+          if ((r.reworkReason ?? '').trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Rework requested: ${r.reworkReason}',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFB85C00),
+              ),
+            ),
           ],
           const SizedBox(height: 12),
           SizedBox(
@@ -105,10 +134,11 @@ class _InprogressRequestsState extends State<InprogressRequests> {
                 backgroundColor: _green,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
-              onPressed: () => _answer(r, RequestStatus.resolved),
-              child: const Text('Mark as resolved'),
+              onPressed: () => _submitReview(r),
+              child: const Text('Submit for review'),
             ),
           ),
         ],

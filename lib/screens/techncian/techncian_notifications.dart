@@ -1,11 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:maintera/services/auth_manager.dart';
-import '../models/request_model.dart';
-import '../services/request_service.dart';
+import '../../models/request_model.dart';
+import '../../services/request_service.dart';
 
-/// Technician notifications: the new requests assigned to the technician
-/// that are still waiting for an answer (status awaitingReview).
+/// Technician notifications: tasks assigned to the technician that are
+/// waiting for work to start.
 class TechnicianNotificationsScreen extends StatefulWidget {
   const TechnicianNotificationsScreen({super.key});
 
@@ -30,27 +28,11 @@ class _TechnicianNotificationsScreenState
     _load();
   }
 
-  String? _specialty;
-
   Future<void> _load() async {
-    final uid = AuthManager.instance.currentUser?.id;
-    if (uid != null && _specialty == null) {
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .get();
-      _specialty = doc.data()?['specialty'] as String?;
-    }
     final list = await _service.getAllRequests();
     if (!mounted) return;
     setState(() {
-      _items = list
-          .where(
-            (r) =>
-                r.status == RequestStatus.awaitingReview &&
-                (_specialty == null || r.category == _specialty),
-          )
-          .toList();
+      _items = list.where((r) => r.status == RequestStatus.assigned).toList();
       _loading = false;
     });
   }
@@ -77,7 +59,7 @@ class _TechnicianNotificationsScreenState
           ? const Center(child: CircularProgressIndicator())
           : _items.isEmpty
           ? const Center(
-              child: Text('No new requests', style: TextStyle(color: _muted)),
+              child: Text('No assigned tasks', style: TextStyle(color: _muted)),
             )
           : RefreshIndicator(
               onRefresh: _load,
@@ -91,19 +73,13 @@ class _TechnicianNotificationsScreenState
     );
   }
 
-  Future<void> _answer(RequestModel r, RequestStatus status) async {
+  Future<void> _startWork(RequestModel r) async {
     Navigator.pop(context);
-    await _service.updateStatus(r.id, status);
+    await _service.updateStatus(r.id, RequestStatus.inProgress);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          status == RequestStatus.assigned
-              ? 'Request accepted'
-              : 'Request rejected',
-        ),
-      ),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Work started')));
     _load();
   }
 
@@ -146,26 +122,19 @@ class _TechnicianNotificationsScreenState
               ),
             ],
             const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _answer(r, RequestStatus.rejected),
-                    child: const Text('Reject'),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _green,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _green,
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: () => _answer(r, RequestStatus.assigned),
-                    child: const Text('Accept'),
-                  ),
-                ),
-              ],
+                onPressed: () => _startWork(r),
+                child: const Text('Start work'),
+              ),
             ),
           ],
         ),
@@ -211,7 +180,7 @@ class _TechnicianNotificationsScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'New request, tap to answer',
+                  'New task assigned, tap to start',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,

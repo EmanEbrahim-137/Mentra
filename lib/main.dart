@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'core/theme/app_theme.dart';
-import 'screens/role_selection_screen.dart';
+import 'screens/splash_screen.dart';
 import 'services/firebase_service.dart';
 import 'services/notification_service.dart';
 
@@ -20,7 +20,7 @@ class MentaraApp extends StatelessWidget {
       title: 'Mentara',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
-      home: const RoleSelectionScreen(),
+      home: const SplashScreen(),
     );
   }
 }

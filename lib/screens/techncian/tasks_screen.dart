@@ -1,8 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:maintera/services/auth_manager.dart';
-import '../models/request_model.dart';
-import '../services/request_service.dart';
+import '../../models/request_model.dart';
+import '../../services/request_service.dart';
+import '../../widgets/technician_review_sheet.dart';
 
 /// "My tasks" page for the technician: search box, three tabs
 /// (Active, All, Completed) and a card for every request.
@@ -38,30 +37,17 @@ class _TasksScreenState extends State<TasksScreen> {
     super.dispose();
   }
 
-  String? _specialty;
-
   Future<void> _load() async {
-    final uid = AuthManager.instance.currentUser?.id;
-    if (uid != null && _specialty == null) {
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .get();
-      _specialty = doc.data()?['specialty'] as String?;
-    }
-    print('Specialty: $_specialty');
     final list = await _service.getAllRequests();
     if (!mounted) return;
     setState(() {
-      _all = _specialty == null
-          ? list
-          : list.where((r) => r.category == _specialty).toList();
+      _all = list;
       _loading = false;
     });
   }
 
   bool _isDone(RequestModel r) =>
-      r.status == RequestStatus.resolved || r.status == RequestStatus.rejected;
+      r.status == RequestStatus.completed || r.status == RequestStatus.rejected;
 
   List<RequestModel> get _shown {
     Iterable<RequestModel> list = _all;
@@ -79,12 +65,18 @@ class _TasksScreenState extends State<TasksScreen> {
     return list.toList();
   }
 
-
   Future<void> _setStatus(RequestModel r, RequestStatus status) async {
     Navigator.of(context).pop();
     await _service.updateStatus(r.id, status);
     if (!mounted) return;
     _load();
+  }
+
+  Future<void> _submitReview(RequestModel r) async {
+    Navigator.of(context).pop();
+    final submitted = await TechnicianReviewSheet.show(context, r);
+    if (!mounted) return;
+    if (submitted == true) _load();
   }
 
   void _openRequest(RequestModel r) {
@@ -120,21 +112,41 @@ class _TasksScreenState extends State<TasksScreen> {
                 style: const TextStyle(fontSize: 13, color: _ink),
               ),
             ],
+            if ((r.reworkReason ?? '').trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Rework requested: ${r.reworkReason}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFFB85C00),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _statusButton('Accept', r, RequestStatus.assigned),
-                _statusButton('In progress', r, RequestStatus.inProgress),
-                _statusButton('Resolved', r, RequestStatus.resolved),
-                _statusButton('Reject', r, RequestStatus.rejected),
-              ],
-            ),
+            if (_actionButtons(r).isEmpty)
+              Text(
+                r.status == RequestStatus.awaitingReview
+                    ? 'Submitted for manager review.'
+                    : 'Status: ${r.statusLabel}',
+                style: const TextStyle(fontSize: 12.5, color: _muted),
+              )
+            else
+              Wrap(spacing: 8, runSpacing: 8, children: _actionButtons(r)),
           ],
         ),
       ),
     );
+  }
+
+  List<Widget> _actionButtons(RequestModel r) {
+    if (r.status == RequestStatus.assigned) {
+      return [_statusButton('Start work', r, RequestStatus.inProgress)];
+    }
+    if (r.status == RequestStatus.inProgress) {
+      return [_statusButton('Submit review', r, RequestStatus.awaitingReview)];
+    }
+    return const [];
   }
 
   Widget _statusButton(String label, RequestModel r, RequestStatus s) {
@@ -144,7 +156,9 @@ class _TasksScreenState extends State<TasksScreen> {
         foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      onPressed: () => _setStatus(r, s),
+      onPressed: () => s == RequestStatus.awaitingReview
+          ? _submitReview(r)
+          : _setStatus(r, s),
       child: Text(label),
     );
   }

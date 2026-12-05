@@ -8,6 +8,7 @@ class UserModel {
   final String department;
   final RoleModel role;
   final String? token;
+  final String? specialty;
   final DateTime loggedInAt;
 
   UserModel({
@@ -17,6 +18,7 @@ class UserModel {
     required this.department,
     required this.role,
     this.token,
+    this.specialty,
     DateTime? loggedInAt,
   }) : loggedInAt = loggedInAt ?? DateTime.now();
 
@@ -28,6 +30,7 @@ class UserModel {
       'department': department,
       'role': role.toJson(),
       'token': token,
+      'specialty': specialty,
       'loggedInAt': loggedInAt.toIso8601String(),
     };
   }
@@ -40,6 +43,7 @@ class UserModel {
       department: json['department'] as String? ?? '',
       role: RoleModel.fromJson(json['role'] as Map<String, dynamic>? ?? {}),
       token: json['token'] as String?,
+      specialty: json['specialty'] as String?,
       loggedInAt: json['loggedInAt'] != null
           ? DateTime.tryParse(json['loggedInAt'] as String) ?? DateTime.now()
           : DateTime.now(),

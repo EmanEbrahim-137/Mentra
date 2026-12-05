@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/auth_manager.dart';
 
 /// Role model representing user roles within the Mentara workspace.
 class RoleModel {
@@ -27,11 +28,7 @@ class RoleModel {
 
   /// Serialize to JSON for persistence or remote sync
   Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'title': title,
-      'subtitle': subtitle,
-    };
+    return {'id': id, 'title': title, 'subtitle': subtitle};
   }
 
   static IconData _iconForRoleId(String roleId) {
@@ -47,6 +44,34 @@ class RoleModel {
       case 'employee':
       default:
         return Icons.person_outline_rounded;
+    }
+  }
+
+  static RoleModel fromId(String roleId) {
+    final normalized = AuthManager.normalizeRoleId(roleId);
+    switch (normalized) {
+      case 'technician':
+        return const RoleModel(
+          id: 'technician',
+          title: 'Technician',
+          subtitle: 'Maintain and repair',
+          icon: Icons.handyman_outlined,
+        );
+      case 'facility_manager':
+        return const RoleModel(
+          id: 'facility_manager',
+          title: 'Facility Manager',
+          subtitle: 'Oversee operations',
+          icon: Icons.domain_rounded,
+        );
+      case 'employee':
+      default:
+        return const RoleModel(
+          id: 'employee',
+          title: 'Employee',
+          subtitle: 'Submit requests',
+          icon: Icons.person_outline_rounded,
+        );
     }
   }
 

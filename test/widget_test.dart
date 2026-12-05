@@ -1,301 +1,178 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:maintera/main.dart';
+import 'package:maintera/models/equipment_model.dart';
+import 'package:maintera/models/request_model.dart';
 import 'package:maintera/models/role_model.dart';
-import 'package:maintera/screens/employee_screen_home.dart';
+import 'package:maintera/screens/employee/employee_screen_home.dart';
+import 'package:maintera/screens/manager/manager_home_screen.dart';
+import 'package:maintera/screens/techncian/techncian_screen.dart';
+import 'package:maintera/screens/workspace_router.dart';
 import 'package:maintera/services/auth_manager.dart';
-import 'package:maintera/widgets/app_button.dart';
+import 'package:maintera/widgets/technician_review_sheet.dart';
+
+RoleModel _role(String id) => RoleModel(
+  id: id,
+  title: id,
+  subtitle: 'Test role',
+  icon: Icons.circle_outlined,
+);
+
+RequestModel _request({
+  RequestStatus status = RequestStatus.newRequest,
+  DateTime? createdAt,
+}) {
+  return RequestModel(
+    id: 'req-1',
+    code: 'MR-100',
+    title: 'AC not cooling',
+    location: 'Building A · Floor 1',
+    timeAgo: '',
+    createdAt: createdAt ?? DateTime(2026, 1, 1),
+    status: status,
+    icon: Icons.ac_unit_rounded,
+    category: 'Air conditioning',
+    priority: 'High',
+    description: 'Unit is warm.',
+    createdByEmail: 'employee@example.com',
+    createdByName: 'Employee',
+    createdByDepartment: 'Operations',
+    equipmentId: 'eq-1',
+    equipmentName: 'HVAC Unit',
+    equipmentCode: 'EQ-100',
+    equipmentDepartment: 'Facilities',
+    equipmentLocation: 'Roof',
+  );
+}
 
 void main() {
-  group('AuthManager Registration & Credential Verification Tests', () {
-    test('Unregistered user is strictly REJECTED on Sign In', () async {
-      final auth = AuthManager.instance;
-      await auth.signOut();
-
-      const employeeRole = RoleModel(
-        id: 'employee',
-        title: 'Employee',
-        subtitle: 'Report and track issues',
-        icon: Icons.person,
+  group('Workspace routing', () {
+    test('routes each supported role to its workspace', () {
+      expect(
+        WorkspaceRouter.getWorkspaceForUser(_role('employee')),
+        isA<EmployeeScreenHome>(),
       );
-
-      final result = await auth.signInWithEmailPassword(
-        email: 'ghost_user@unknown.com',
-        password: 'password123',
-        role: employeeRole,
+      expect(
+        WorkspaceRouter.getWorkspaceForUser(_role('technician')),
+        isA<TechnicianScreen>(),
       );
-
-      // Must be rejected!
-      expect(result.isSuccess, isFalse);
-      expect(result.errorMessage, contains('This email is not registered'));
-      expect(auth.isAuthenticated, isFalse);
-      expect(auth.currentUser, isNull);
+      expect(
+        WorkspaceRouter.getWorkspaceForUser(_role('facility_manager')),
+        isA<ManagerHomeScreen>(),
+      );
+      expect(
+        WorkspaceRouter.getWorkspaceForUser(_role('manager')),
+        isA<ManagerHomeScreen>(),
+      );
+      expect(
+        WorkspaceRouter.getWorkspaceForUser(_role('supervisor')),
+        isA<ManagerHomeScreen>(),
+      );
+      expect(
+        WorkspaceRouter.getWorkspaceForUser(_role('super_admin')),
+        isA<ManagerHomeScreen>(),
+      );
     });
 
-    test('Incorrect password for registered account is strictly REJECTED', () async {
-      final auth = AuthManager.instance;
-      await auth.signOut();
-
-      const employeeRole = RoleModel(
-        id: 'employee',
-        title: 'Employee',
-        subtitle: 'Report and track issues',
-        icon: Icons.person,
-      );
-
-      final result = await auth.signInWithEmailPassword(
-        email: 'olivia@northstar.com',
-        password: 'completely_wrong_password',
-        role: employeeRole,
-      );
-
-      // Must be rejected!
-      expect(result.isSuccess, isFalse);
-      expect(result.errorMessage, contains('Incorrect password'));
-      expect(auth.isAuthenticated, isFalse);
-    });
-
-    test('Duplicate Sign Up with existing email is strictly REJECTED', () async {
-      final auth = AuthManager.instance;
-
-      const employeeRole = RoleModel(
-        id: 'employee',
-        title: 'Employee',
-        subtitle: 'Report and track issues',
-        icon: Icons.person,
-      );
-
-      final result = await auth.signUpWithEmailPassword(
-        name: 'Imposter',
-        email: 'olivia@northstar.com', // already registered!
-        password: 'new_password',
-        role: employeeRole,
-      );
-
-      expect(result.isSuccess, isFalse);
-      expect(result.errorMessage, contains('already exists'));
-    });
-
-    test('Valid Sign Up then Sign In succeeds', () async {
-      final auth = AuthManager.instance;
-      await auth.signOut();
-
-      const techRole = RoleModel(
-        id: 'technician',
-        title: 'Technician',
-        subtitle: 'Complete maintenance tasks',
-        icon: Icons.handyman,
-      );
-
-      // 1. Sign Up new user
-      final signUpResult = await auth.signUpWithEmailPassword(
-        name: 'Marcus Tech',
-        email: 'marcus@northstar.com',
-        password: 'mypassword',
-        role: techRole,
-      );
-      expect(signUpResult.isSuccess, isTrue);
-      expect(auth.currentUser?.name, 'Marcus Tech');
-
-      // 2. Sign Out
-      await auth.signOut();
-      expect(auth.isAuthenticated, isFalse);
-
-      // 3. Sign In with newly registered credentials
-      final signInResult = await auth.signInWithEmailPassword(
-        email: 'marcus@northstar.com',
-        password: 'mypassword',
-        role: techRole,
-      );
-      expect(signInResult.isSuccess, isTrue);
-      expect(auth.isAuthenticated, isTrue);
-      expect(auth.currentUser?.name, 'Marcus Tech');
+    test('normalizes management role aliases', () {
+      expect(AuthManager.normalizeRoleId('manager'), 'facility_manager');
+      expect(AuthManager.normalizeRoleId('supervisor'), 'facility_manager');
+      expect(AuthManager.normalizeRoleId('super_admin'), 'facility_manager');
+      expect(AuthManager.normalizeRoleId('Technician'), 'technician');
     });
   });
 
-  group('UI Credential Validation & Role-Based Routing Tests', () {
-    testWidgets('Signing in with an unregistered email shows error SnackBar and stays on LoginScreen',
-        (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
-
-      await tester.pumpWidget(const MentaraApp());
-      await tester.pumpAndSettle();
-
-      // Tap 'Employee' and Continue
-      await tester.tap(find.text('Employee'));
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.text('Continue'));
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
-
-      // Enter unregistered email
-      final emailField = find.widgetWithText(TextField, 'olivia@northstar.com');
-      await tester.enterText(emailField, 'not_registered@company.com');
-      await tester.pumpAndSettle();
-
-      // Tap Sign in securely
-      await tester.tap(find.text('Sign in securely'));
-      await tester.pumpAndSettle();
-
-      // Error SnackBar appears!
-      expect(find.text('This email is not registered. Please create an account first.'), findsOneWidget);
-
-      // Remains on Login Screen (did NOT navigate to dashboard)
-      expect(find.text('Welcome back'), findsOneWidget);
-      expect(find.text('NORTHSTAR HQ'), findsNothing);
+  group('Request workflow model', () {
+    test('parses every workflow status and common aliases', () {
+      for (final status in RequestStatus.values) {
+        expect(RequestModel.parseStatus(status.name), status);
+      }
+      expect(RequestModel.parseStatus('new'), RequestStatus.newRequest);
+      expect(RequestModel.parseStatus('in_progress'), RequestStatus.inProgress);
+      expect(
+        RequestModel.parseStatus('awaiting_review'),
+        RequestStatus.awaitingReview,
+      );
+      expect(RequestModel.parseStatus('resolved'), RequestStatus.completed);
     });
 
-    testWidgets('Employee role routes to Employee HomeDashboardScreen',
-        (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    test('builds a complete status timeline for completed work', () {
+      final created = DateTime(2026, 1, 1, 8);
+      final request =
+          _request(
+            status: RequestStatus.completed,
+            createdAt: created,
+          ).copyWith(
+            assignedAt: created.add(const Duration(hours: 1)),
+            resolvedAt: created.add(const Duration(hours: 3)),
+            reviewedAt: created.add(const Duration(hours: 3)),
+            reviewedBy: 'Manager',
+          );
 
-      await tester.pumpWidget(const MentaraApp());
-      await tester.pumpAndSettle();
+      final labels = request.effectiveTimeline
+          .map((entry) => entry.label)
+          .toList();
 
-      // Tap 'Employee' and Continue
-      await tester.tap(find.text('Employee'));
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.text('Continue'));
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
-
-      // olivia@northstar.com is registered as Employee
-      await tester.tap(find.text('Sign in securely'));
-      await tester.pumpAndSettle();
-
-      // Navigated to Employee Dashboard!
-      expect(find.text('NORTHSTAR HQ'), findsOneWidget);
-      expect(find.text('Good morning, Olivia'), findsOneWidget);
-      // Verify Employee specific feature:
-      expect(find.text('Something not working?'), findsOneWidget);
-      expect(find.text('Report a maintenance issue in under a minute.'), findsOneWidget);
+      expect(
+        labels,
+        containsAll([
+          'Request submitted',
+          'Approved',
+          'Assigned',
+          'In progress',
+          'Awaiting review',
+          'Completed',
+        ]),
+      );
     });
 
-    testWidgets('Non-employee role routes to RoleWorkspaceScreen and HomeDashboard restricts access',
-        (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    test('serializes spare part usage for manager review', () {
+      const part = SparePartUsage(name: 'Compressor relay', quantity: 2);
+      final decoded = SparePartUsage.fromMap(part.toMap());
 
-      await tester.pumpWidget(const MentaraApp());
-      await tester.pumpAndSettle();
+      expect(decoded.name, 'Compressor relay');
+      expect(decoded.quantity, 2);
+      expect(
+        SparePartUsage.fromMap({'name': 'Fuse', 'quantity': '3'}).quantity,
+        3,
+      );
+    });
+  });
 
-      // Select Facility Manager role
-      await tester.tap(find.text('Facility Manager'));
-      await tester.pumpAndSettle();
+  group('Equipment status model', () {
+    test('parses manager-facing equipment statuses', () {
+      expect(
+        EquipmentModel.parseStatus('operational'),
+        EquipmentStatus.operational,
+      );
+      expect(
+        EquipmentModel.parseStatus('under_maintenance'),
+        EquipmentStatus.underMaintenance,
+      );
+      expect(
+        EquipmentModel.parseStatus('out of service'),
+        EquipmentStatus.outOfService,
+      );
+    });
+  });
 
-      await tester.ensureVisible(find.text('Continue'));
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
-
-      // Tap 'Sign up' link
-      await tester.ensureVisible(find.text('Sign up'));
-      await tester.tap(find.text('Sign up'));
-      await tester.pumpAndSettle();
-
-      // Fill in new user details
-      final textFields = find.byType(TextField);
-      await tester.ensureVisible(textFields.at(0));
-      await tester.enterText(textFields.at(0), 'David Manager');
-
-      await tester.ensureVisible(textFields.at(1));
-      await tester.enterText(textFields.at(1), 'david.manager@northstar.com');
-
-      await tester.ensureVisible(textFields.at(2));
-      await tester.enterText(textFields.at(2), 'mypassword123');
-
-      await tester.ensureVisible(textFields.at(3));
-      await tester.enterText(textFields.at(3), 'mypassword123');
-      await tester.pumpAndSettle();
-
-      // Tap Create account
-      final createBtn = find.widgetWithText(AppButton, 'Create account');
-      await tester.ensureVisible(createBtn);
-      await tester.tap(createBtn);
-      await tester.pumpAndSettle();
-
-      // Verify on Facility Manager Workspace
-      expect(find.text('NORTHSTAR HQ'), findsOneWidget);
-      expect(find.text('Good morning, David Manager'), findsOneWidget);
-      expect(find.text('Facility Manager Workspace'), findsOneWidget);
-
-      // Verify Employee specific screen restricts access for this non-employee:
+  group('Technician review form', () {
+    testWidgets('requires inspection results and work performed', (
+      tester,
+    ) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: EmployeeScreenHome(),
+        MaterialApp(
+          home: Scaffold(body: TechnicianReviewSheet(request: _request())),
         ),
       );
-      await tester.pumpAndSettle();
 
-      expect(find.text('Employee Dashboard Only'), findsOneWidget);
-    });
+      expect(find.text('Submit work for review'), findsOneWidget);
+      expect(find.text('Inspection results *'), findsOneWidget);
+      expect(find.text('Work performed *'), findsOneWidget);
 
-    testWidgets('Tapping Something not working on HomeDashboardScreen opens NewMaintenanceRequestSheet dialog',
-        (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+      await tester.tap(find.text('Submit for review'));
+      await tester.pump();
 
-      await tester.pumpWidget(const MentaraApp());
-      await tester.pumpAndSettle();
-
-      // Tap 'Employee' and Continue
-      await tester.tap(find.text('Employee'));
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.text('Continue'));
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
-
-      // Sign in as Employee
-      await tester.tap(find.text('Sign in securely'));
-      await tester.pumpAndSettle();
-
-      // Verify on Employee Dashboard
-      expect(find.text('Something not working?'), findsOneWidget);
-
-      // Tap 'Something not working?'
-      await tester.tap(find.text('Something not working?'));
-      await tester.pumpAndSettle();
-
-      // Now New maintenance request modal dialog is displayed!
-      expect(find.text('New maintenance request'), findsOneWidget);
-      expect(find.text("Tell the facility team what's wrong"), findsOneWidget);
-      expect(find.text('Affected equipment'), findsOneWidget);
-      expect(find.text('Problem category'), findsOneWidget);
-      expect(find.text('HVAC & cooling'), findsOneWidget);
-      expect(find.text('Priority'), findsOneWidget);
-      expect(find.text('Medium'), findsOneWidget);
-      expect(find.text('Description'), findsOneWidget);
-      expect(find.text('Submit request'), findsOneWidget);
-
-      // Submit request in dialog
-      await tester.tap(find.text('Submit request'));
-      await tester.pumpAndSettle();
-
-      // Dialog dismissed, back to dashboard
-      expect(find.text('New maintenance request'), findsNothing);
-      expect(find.text('NORTHSTAR HQ'), findsOneWidget);
-
-      // Tap 'Track requests' to open MyRequestsScreen
-      await tester.tap(find.text('Track requests'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('My requests'), findsOneWidget);
-      expect(find.text('Track every issue you report'), findsOneWidget);
-      expect(find.text('Active'), findsOneWidget);
-
-      // Test tapping 'New request' floating button opens the dialog as well
-      await tester.tap(find.text('New request'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('New maintenance request'), findsOneWidget);
+      expect(find.text('Required'), findsWidgets);
     });
   });
 }
