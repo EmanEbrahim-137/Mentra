@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/request_model.dart';
 import '../../services/auth_manager.dart';
 import '../../services/request_service.dart';
+import '../../services/technician_performance_service.dart';
 import '../../widgets/Profile.dart';
 import '../../widgets/manager/manager_ui.dart';
 import '../../widgets/metric_card.dart';
@@ -374,6 +375,11 @@ class _ManagerDashboardTabState extends State<ManagerDashboardTab> {
 
               const SizedBox(height: 22),
 
+              // Technician Performance Section
+              _TechnicianPerformanceSection(requests: _requests),
+
+              const SizedBox(height: 22),
+
               // Last 5 requests header
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -586,6 +592,245 @@ class _DashboardRequestTile extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _TechnicianPerformanceSection extends StatelessWidget {
+  final List<RequestModel> requests;
+
+  const _TechnicianPerformanceSection({required this.requests});
+
+  @override
+  Widget build(BuildContext context) {
+    final performances =
+        TechnicianPerformanceService.calculatePerformance(requests);
+
+    if (performances.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Technician Performance',
+              style: TextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w700,
+                color: ManagerColors.ink,
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: ManagerColors.softGreen,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                '${performances.length} Technicians',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: ManagerColors.accentGreen,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        ...performances.take(3).map(
+          (perf) => Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _TechnicianPerformanceCard(performance: perf),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TechnicianPerformanceCard extends StatelessWidget {
+  final TechnicianPerformance performance;
+
+  const _TechnicianPerformanceCard({required this.performance});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: ManagerColors.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: ManagerColors.border),
+      ),
+      child: Column(
+        children: [
+          // Technician name and efficiency
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: ManagerColors.softGreen,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Text(
+                    performance.technicianName.isNotEmpty
+                        ? performance.technicianName[0].toUpperCase()
+                        : 'T',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: ManagerColors.accentGreen,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      performance.technicianName,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: ManagerColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${performance.totalAssigned} assigned · ${performance.completed} completed',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: ManagerColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: _getEfficiencyColor(performance.efficiency)
+                      .withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '${performance.efficiency.toStringAsFixed(0)}%',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: _getEfficiencyColor(performance.efficiency),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // Metrics row
+          Row(
+            children: [
+              Expanded(
+                child: _PerformanceMetric(
+                  label: 'Response Rate',
+                  value: '${performance.responseRate.toStringAsFixed(0)}%',
+                  icon: Icons.speed_rounded,
+                  color: const Color(0xFF3B739E),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _PerformanceMetric(
+                  label: 'Avg Response',
+                  value: _formatResponseTime(performance.averageResponseTimeHours),
+                  icon: Icons.access_time_rounded,
+                  color: const Color(0xFFB85C00),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _getEfficiencyColor(double efficiency) {
+    if (efficiency >= 80) return const Color(0xFF2E7D5B);
+    if (efficiency >= 60) return const Color(0xFFB85C00);
+    return const Color(0xFFB42318);
+  }
+
+  String _formatResponseTime(double hours) {
+    if (hours < 1) {
+      final minutes = (hours * 60).round();
+      return '${minutes}m';
+    } else if (hours < 24) {
+      return '${hours.round()}h';
+    } else {
+      final days = (hours / 24).round();
+      return '${days}d';
+    }
+  }
+}
+
+class _PerformanceMetric extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+
+  const _PerformanceMetric({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                    color: ManagerColors.muted,
+                  ),
+                ),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

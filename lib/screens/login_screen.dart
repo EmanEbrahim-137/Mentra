@@ -25,6 +25,7 @@ class _LoginScreenState extends State<LoginScreen> {
   late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
   bool _isLoading = false;
+  bool _obscurePassword = true;
 
   @override
   void initState() {
@@ -99,37 +100,38 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Future<void> _onGoogleSignIn() async {
-    setState(() => _isLoading = true);
+  // Temporarily disabled - Google Sign In button is hidden from UI
+  // Future<void> _onGoogleSignIn() async {
+  //   setState(() => _isLoading = true);
 
-    final result = await AuthManager.instance.signInWithGoogle(
-      specialty: widget.specialty,
-      role: widget.role,
-    );
+  //   final result = await AuthManager.instance.signInWithGoogle(
+  //     specialty: widget.specialty,
+  //     role: widget.role,
+  //   );
 
-    if (!mounted) return;
-    setState(() => _isLoading = false);
+  //   if (!mounted) return;
+  //   setState(() => _isLoading = false);
 
-    if (!result.isSuccess) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.primary,
-          behavior: SnackBarBehavior.floating,
-          content: Text(
-            result.errorMessage ?? 'Authentication failed.',
-            style: const TextStyle(color: Colors.white),
-          ),
-        ),
-      );
-      return;
-    }
+  //   if (!result.isSuccess) {
+  //     ScaffoldMessenger.of(context).showSnackBar(
+  //       SnackBar(
+  //         backgroundColor: AppColors.primary,
+  //         behavior: SnackBarBehavior.floating,
+  //         content: Text(
+  //           result.errorMessage ?? 'Authentication failed.',
+  //           style: const TextStyle(color: Colors.white),
+  //         ),
+  //       ),
+  //     );
+  //     return;
+  //   }
 
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => WorkspaceRouter.getWorkspaceForUser(widget.role),
-      ),
-    );
-  }
+  //   Navigator.of(context).pushReplacement(
+  //     MaterialPageRoute(
+  //       builder: (_) => WorkspaceRouter.getWorkspaceForUser(widget.role),
+  //     ),
+  //   );
+  // }
 
   @override
   Widget build(BuildContext context) {
@@ -253,7 +255,15 @@ class _LoginScreenState extends State<LoginScreen> {
                     hintText: AppStrings.passwordHint,
                     controller: _passwordController,
                     prefixIcon: Icons.lock_outline_rounded,
-                    obscureText: true,
+                    obscureText: _obscurePassword,
+                    suffixIcon: _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    onSuffixIconTap: () {
+                      setState(() {
+                        _obscurePassword = !_obscurePassword;
+                      });
+                    },
                   ),
 
                   const SizedBox(height: 28),
@@ -266,25 +276,32 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
 
                   const SizedBox(height: 18),
-                  OutlinedButton.icon(
-                    onPressed: _isLoading ? null : _onGoogleSignIn,
-                    icon: const Icon(
-                      Icons.g_mobiledata_rounded,
-                      size: 28,
-                      color: AppColors.textPrimary,
-                    ),
-                    label: const Text(
-                      'Continue with Google',
-                      style: TextStyle(color: AppColors.textPrimary),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 50),
-                      side: const BorderSide(color: AppColors.cardBorder),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
+                  // Google Sign In Icon Button (Temporarily hidden)
+                  // Material(
+                  //   color: Colors.transparent,
+                  //   child: InkWell(
+                  //     onTap: _isLoading ? null : _onGoogleSignIn,
+                  //     borderRadius: BorderRadius.circular(22),
+                  //     splashColor: AppColors.splash,
+                  //     child: Container(
+                  //       width: 50,
+                  //       height: 50,
+                  //       decoration: BoxDecoration(
+                  //         shape: BoxShape.circle,
+                  //         color: AppColors.surfaceElevated,
+                  //         border: Border.all(
+                  //           color: AppColors.cardBorder,
+                  //           width: 1.0,
+                  //         ),
+                  //       ),
+                  //       child: const Icon(
+                  //         Icons.g_mobiledata_rounded,
+                  //         size: 28,
+                  //         color: AppColors.textPrimary,
+                  //       ),
+                  //     ),
+                  //   ),
+                  // ),
 
                   const SizedBox(height: 18),
                   // Don't have an account? Sign up

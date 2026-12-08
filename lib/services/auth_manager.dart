@@ -154,6 +154,25 @@ class AuthManager {
     required RoleModel role,
   }) async {
     try {
+      // Prevent self-registration as Facility Manager
+      if (normalizeRoleId(role.id) == 'facility_manager') {
+        // Check if this user was pre-provisioned by an existing manager
+        final preProvisioned = await _findUserByEmail(email.trim());
+        if (preProvisioned == null) {
+          return const AuthResult.failure(
+            'Facility Manager accounts require approval from an existing manager. Contact your organization administrator.',
+          );
+        }
+        
+        // Check if the pre-provisioned account has the manager role
+        final preProvisionedRoleId = preProvisioned.data()['roleId'] as String?;
+        if (normalizeRoleId(preProvisionedRoleId ?? '') != 'facility_manager') {
+          return const AuthResult.failure(
+            'This account is not authorized for the Facility Manager role. Contact your organization administrator.',
+          );
+        }
+      }
+
       final cred = await _auth.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,

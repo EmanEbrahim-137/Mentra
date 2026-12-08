@@ -11,6 +11,8 @@ class CustomTextField extends StatelessWidget {
   final TextInputType keyboardType;
   final TextInputAction textInputAction;
   final ValueChanged<String>? onSubmitted;
+  final IconData? suffixIcon;
+  final VoidCallback? onSuffixIconTap;
 
   const CustomTextField({
     super.key,
@@ -23,6 +25,8 @@ class CustomTextField extends StatelessWidget {
     this.keyboardType = TextInputType.text,
     this.textInputAction = TextInputAction.next,
     this.onSubmitted,
+    this.suffixIcon,
+    this.onSuffixIconTap,
   });
 
   @override
@@ -93,6 +97,27 @@ class CustomTextField extends StatelessWidget {
                     )
                   : null,
               prefixIconConstraints: const BoxConstraints(
+                minWidth: 44,
+                minHeight: 24,
+              ),
+              suffixIcon: suffixIcon != null
+                  ? Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: onSuffixIconTap,
+                        borderRadius: BorderRadius.circular(20),
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 14, left: 10),
+                          child: Icon(
+                            suffixIcon,
+                            size: 20,
+                            color: AppColors.iconColor,
+                          ),
+                        ),
+                      ),
+                    )
+                  : null,
+              suffixIconConstraints: const BoxConstraints(
                 minWidth: 44,
                 minHeight: 24,
               ),

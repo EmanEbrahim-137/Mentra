@@ -31,6 +31,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _isLoading = false;
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
 
   @override
   void dispose() {
@@ -227,9 +229,18 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   // Password Input
                   CustomTextField(
                     label: AppStrings.password,
+                    hintText: AppStrings.passwordHint,
                     controller: _passwordController,
                     prefixIcon: Icons.lock_outline_rounded,
-                    obscureText: true,
+                    obscureText: _obscurePassword,
+                    suffixIcon: _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    onSuffixIconTap: () {
+                      setState(() {
+                        _obscurePassword = !_obscurePassword;
+                      });
+                    },
                     textInputAction: TextInputAction.next,
                   ),
 
@@ -238,9 +249,18 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   // Confirm Password Input
                   CustomTextField(
                     label: AppStrings.confirmPassword,
+                    hintText: AppStrings.passwordHint,
                     controller: _confirmPasswordController,
                     prefixIcon: Icons.lock_outline_rounded,
-                    obscureText: true,
+                    obscureText: _obscureConfirmPassword,
+                    suffixIcon: _obscureConfirmPassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    onSuffixIconTap: () {
+                      setState(() {
+                        _obscureConfirmPassword = !_obscureConfirmPassword;
+                      });
+                    },
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _onSignUp(),
                   ),

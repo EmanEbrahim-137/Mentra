@@ -171,7 +171,7 @@ class _ManagerEquipmentTabState extends State<ManagerEquipmentTab> {
             ListTile(
               title: const Text(
                 'All',
-                style: TextStyle(color: ManagerColors.ink, fontSize: 14),
+                style: TextStyle(color: Colors.black, fontSize: 14),
               ),
               trailing: current == null
                   ? const Icon(Icons.check, color: ManagerColors.green)
@@ -183,7 +183,7 @@ class _ManagerEquipmentTabState extends State<ManagerEquipmentTab> {
                 title: Text(
                   o,
                   style: const TextStyle(
-                    color: ManagerColors.ink,
+                    color: Colors.black,
                     fontSize: 14,
                   ),
                 ),
@@ -928,12 +928,24 @@ class _EquipmentFormSheetState extends State<_EquipmentFormSheet> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _codeCtrl;
   late final TextEditingController _deptCtrl;
-  late final TextEditingController _locCtrl;
+  late final TextEditingController _specificLocCtrl;
 
   late String _category;
   late EquipmentStatus _status;
   DateTime? _installDate;
   bool _saving = false;
+
+  final List<String> _buildings = ['Building A', 'Building B', 'Building C'];
+  final List<String> _floors = [
+    'Ground floor',
+    'Floor 1',
+    'Floor 2',
+    'Floor 3',
+    'Floor 4',
+  ];
+
+  late String _building;
+  late String _floor;
 
   @override
   void initState() {
@@ -942,7 +954,29 @@ class _EquipmentFormSheetState extends State<_EquipmentFormSheet> {
     _nameCtrl = TextEditingController(text: e?.name ?? '');
     _codeCtrl = TextEditingController(text: e?.assetCode ?? '');
     _deptCtrl = TextEditingController(text: e?.department ?? '');
-    _locCtrl = TextEditingController(text: e?.location ?? '');
+
+    // Parse existing location if editing
+    String specificLocation = '';
+    if (e?.location != null && e!.location.isNotEmpty) {
+      final parts = e.location.split(' · ');
+      if (parts.length >= 3) {
+        _building = parts[0];
+        _floor = parts[1];
+        specificLocation = parts.sublist(2).join(' · ');
+      } else if (parts.length == 2) {
+        _building = parts[0];
+        _floor = parts[1];
+      } else {
+        _building = _buildings.first;
+        _floor = _floors.first;
+        specificLocation = e.location;
+      }
+    } else {
+      _building = _buildings.first;
+      _floor = _floors.first;
+    }
+    _specificLocCtrl = TextEditingController(text: specificLocation);
+
     _category =
         e != null && EquipmentModel.categoryIcons.containsKey(e.category)
         ? e.category
@@ -956,7 +990,7 @@ class _EquipmentFormSheetState extends State<_EquipmentFormSheet> {
     _nameCtrl.dispose();
     _codeCtrl.dispose();
     _deptCtrl.dispose();
-    _locCtrl.dispose();
+    _specificLocCtrl.dispose();
     super.dispose();
   }
 
@@ -1010,7 +1044,7 @@ class _EquipmentFormSheetState extends State<_EquipmentFormSheet> {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
-                      color: ManagerColors.green,
+                      color: Colors.black,
                     ),
                   ),
                 ],
@@ -1031,7 +1065,7 @@ class _EquipmentFormSheetState extends State<_EquipmentFormSheet> {
                         title: Text(
                           c,
                           style: const TextStyle(
-                            color: ManagerColors.ink,
+                            color: Colors.black,
                             fontSize: 14,
                           ),
                         ),
@@ -1059,13 +1093,15 @@ class _EquipmentFormSheetState extends State<_EquipmentFormSheet> {
     setState(() => _saving = true);
     try {
       final isEdit = widget.existing != null;
+      // Combine building, floor, and specific location like employee request
+      final location = '$_building · $_floor · ${_specificLocCtrl.text.trim()}';
       final model = EquipmentModel(
         id: widget.existing?.id ?? '',
         name: _nameCtrl.text.trim(),
         assetCode: _codeCtrl.text.trim(),
         category: _category,
         department: _deptCtrl.text.trim(),
-        location: _locCtrl.text.trim(),
+        location: location,
         installDate: _installDate,
         status: _status,
         lastServiced: widget.existing?.lastServiced,
@@ -1193,21 +1229,50 @@ class _EquipmentFormSheetState extends State<_EquipmentFormSheet> {
                 ),
               ),
               const SizedBox(height: 12),
+              _fieldLabel('Department'),
+              TextFormField(
+                controller: _deptCtrl,
+                validator: _req,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: ManagerColors.ink,
+                ),
+                decoration: _dec('e.g. Operations'),
+              ),
+              const SizedBox(height: 12),
+              _fieldLabel('Location'),
               Row(
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _fieldLabel('Department'),
-                        TextFormField(
-                          controller: _deptCtrl,
-                          validator: _req,
+                        _fieldLabel('Building'),
+                        DropdownButtonFormField<String>(
+                          value: _building,
+                          isExpanded: true,
                           style: const TextStyle(
-                            fontSize: 13.5,
-                            color: ManagerColors.ink,
+                            fontSize: 13,
+                            color: Colors.black,
                           ),
-                          decoration: _dec('e.g. Operations'),
+                          decoration: _dec(''),
+                          dropdownColor: Colors.white,
+                          items: _buildings
+                              .map(
+                                (b) => DropdownMenuItem(
+                                  value: b,
+                                  child: Text(
+                                    b,
+                                    style: const TextStyle(
+                                      color: Colors.black,
+                                    ),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) setState(() => _building = v);
+                          },
                         ),
                       ],
                     ),
@@ -1217,20 +1282,48 @@ class _EquipmentFormSheetState extends State<_EquipmentFormSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _fieldLabel('Location'),
-                        TextFormField(
-                          controller: _locCtrl,
-                          validator: _req,
+                        _fieldLabel('Floor'),
+                        DropdownButtonFormField<String>(
+                          value: _floor,
+                          isExpanded: true,
                           style: const TextStyle(
-                            fontSize: 13.5,
-                            color: ManagerColors.ink,
+                            fontSize: 13,
+                            color: Colors.black,
                           ),
-                          decoration: _dec('e.g. Bldg A · Floor 2'),
+                          decoration: _dec(''),
+                          dropdownColor: Colors.white,
+                          items: _floors
+                              .map(
+                                (f) => DropdownMenuItem(
+                                  value: f,
+                                  child: Text(
+                                    f,
+                                    style: const TextStyle(
+                                      color: Colors.black,
+                                    ),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) setState(() => _floor = v);
+                          },
                         ),
                       ],
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              _fieldLabel('Hall / room / specific location'),
+              TextFormField(
+                controller: _specificLocCtrl,
+                validator: _req,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: ManagerColors.ink,
+                ),
+                decoration: _dec('e.g. Hall 302, next to the main stairs'),
               ),
               const SizedBox(height: 12),
               Row(
@@ -1284,9 +1377,10 @@ class _EquipmentFormSheetState extends State<_EquipmentFormSheet> {
                           isExpanded: true,
                           style: const TextStyle(
                             fontSize: 13,
-                            color: ManagerColors.ink,
+                            color: Colors.black,
                           ),
                           decoration: _dec('Status'),
+                          dropdownColor: Colors.white,
                           items: EquipmentStatus.values
                               .map(
                                 (s) => DropdownMenuItem(
@@ -1295,7 +1389,7 @@ class _EquipmentFormSheetState extends State<_EquipmentFormSheet> {
                                     EquipmentModel.labelForStatus(s),
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      color: ManagerColors.ink,
+                                      color: Colors.black,
                                     ),
                                   ),
                                 ),

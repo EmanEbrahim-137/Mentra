@@ -35,25 +35,20 @@ class RequestServiceImpl implements RequestService {
     final auth = AuthManager.instance;
     final user = auth.currentUser;
     Query<Map<String, dynamic>> query = _collection;
-    if (user != null && !auth.hasPermission(AppPermission.viewAllRequests)) {
+    
+    // For technicians, filter at the Firestore level - only load assigned requests
+    if (user != null &&
+        AuthManager.normalizeRoleId(user.role.id) == 'technician') {
+      query = query.where('assignedTechnicianId', isEqualTo: user.id);
+    } else if (user != null && !auth.hasPermission(AppPermission.viewAllRequests)) {
+      // For employees without viewAllRequests permission, only load their own requests
       query = query.where('createdByEmail', isEqualTo: user.email);
     }
+    
     final snap = await query.get();
     final now = DateTime.now();
     var requests = snap.docs.map(RequestModel.fromFirestore).toList()
       ..sort((a, b) => (b.createdAt ?? now).compareTo(a.createdAt ?? now));
-
-    if (user != null &&
-        AuthManager.normalizeRoleId(user.role.id) == 'technician') {
-      final email = user.email.trim().toLowerCase();
-      requests = requests.where((r) {
-        final byId = r.assignedTechnicianId == user.id;
-        final byEmail =
-            email.isNotEmpty &&
-            (r.assignedTechnicianEmail ?? '').trim().toLowerCase() == email;
-        return byId || byEmail;
-      }).toList();
-    }
 
     return List.unmodifiable(requests);
   }

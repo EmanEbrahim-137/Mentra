@@ -11,6 +11,7 @@ import '../../widgets/mentara_bottom_nav.dart';
 import '../../widgets/metric_card.dart';
 import '../../widgets/recent_request_card.dart';
 import '../../widgets/weekly_summary_card.dart';
+import '../chatbot_screen.dart';
 import '../my_requests_screen.dart';
 import '../notifications_screen.dart';
 import '../workspace_router.dart';
@@ -103,7 +104,7 @@ class _EmployeeScreenHomeState extends State<EmployeeScreenHome> {
       return;
     }
     if (_navIndex == 2 && index != 2) {
-      NotificationService.instance.clearAll();
+      NotificationService.instance.markAllRead();
     }
     setState(() => _navIndex = index);
     if (index == 0) _loadDashboardData();
@@ -193,6 +194,21 @@ class _EmployeeScreenHomeState extends State<EmployeeScreenHome> {
         currentIndex: _navIndex,
         onTap: _onBottomNavTap,
       ),
+      floatingActionButton: _navIndex == 0
+          ? FloatingActionButton.extended(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const ChatbotScreen()),
+                );
+              },
+              backgroundColor: const Color(0xFF234B3C),
+              icon: const Icon(Icons.smart_toy_rounded, color: Colors.white),
+              label: const Text(
+                'AI Assistant',
+                style: TextStyle(color: Colors.white),
+              ),
+            )
+          : null,
       body: _navIndex == 1
           ? const MyRequestsScreen()
           : _navIndex == 2
