@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:maintera/models/equipment_model.dart';
-import 'package:maintera/models/request_model.dart';
-import 'package:maintera/models/role_model.dart';
-import 'package:maintera/screens/employee/employee_screen_home.dart';
-import 'package:maintera/screens/manager/manager_home_screen.dart';
-import 'package:maintera/screens/techncian/techncian_screen.dart';
-import 'package:maintera/screens/workspace_router.dart';
-import 'package:maintera/services/auth_manager.dart';
-import 'package:maintera/widgets/technician_review_sheet.dart';
+import 'package:maintera/data/models/equipment_model.dart';
+import 'package:maintera/data/models/request_model.dart';
+import 'package:maintera/data/models/role_model.dart';
+import 'package:maintera/features/employee/screens/employee_home_screen.dart';
+import 'package:maintera/features/manager/screens/manager_home_screen.dart';
+import 'package:maintera/features/technician/screens/technician_home_screen.dart';
+import 'package:maintera/features/shared/screens/workspace_router.dart';
+import 'package:maintera/features/auth/services/auth_manager.dart';
+import 'package:maintera/features/technician/widgets/technician_review_sheet.dart';
 
 RoleModel _role(String id) => RoleModel(
   id: id,
