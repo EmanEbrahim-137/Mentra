@@ -171,7 +171,10 @@ class _ManagerRequestDetailsScreenState
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (_) => _AssignTechnicianSheet(userService: _userService),
+      builder: (_) => _AssignTechnicianSheet(
+        userService: _userService,
+        request: _request,
+      ),
     );
 
     if (selected == null) return;
@@ -699,8 +702,12 @@ class _TimelineRow extends StatelessWidget {
 
 class _AssignTechnicianSheet extends StatefulWidget {
   final UserManagementService userService;
+  final RequestModel request;
 
-  const _AssignTechnicianSheet({required this.userService});
+  const _AssignTechnicianSheet({
+    required this.userService,
+    required this.request,
+  });
 
   @override
   State<_AssignTechnicianSheet> createState() => _AssignTechnicianSheetState();
@@ -712,6 +719,7 @@ class _AssignTechnicianSheetState extends State<_AssignTechnicianSheet> {
   bool _loading = true;
   String? _error;
   String _query = '';
+  bool _showAllTechs = false;
 
   @override
   void initState() {
@@ -723,6 +731,37 @@ class _AssignTechnicianSheetState extends State<_AssignTechnicianSheet> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  // Map equipment category to technician specialty
+  String? _getRequiredSpecialty() {
+    final category = widget.request.category?.toLowerCase();
+    if (category == null) return null;
+    
+    // Map equipment categories to technician specialties
+    final specialtyMap = {
+      'air conditioning': 'HVAC',
+      'electrical': 'Electrical',
+      'plumbing': 'Plumbing',
+      'elevators & doors': 'Elevators',
+      'general facility': 'General',
+    };
+    
+    return specialtyMap[category];
+  }
+
+  bool _isSpecialtyMatch(ManagedUserModel tech) {
+    if (_showAllTechs) return true;
+    
+    final requiredSpecialty = _getRequiredSpecialty();
+    if (requiredSpecialty == null || requiredSpecialty == 'General') return true;
+    
+    final techSpecialty = tech.specialty?.toLowerCase();
+    if (techSpecialty == null) return false;
+    
+    // Case-insensitive match
+    return techSpecialty.contains(requiredSpecialty.toLowerCase()) ||
+           requiredSpecialty.toLowerCase().contains(techSpecialty);
   }
 
   Future<void> _load() async {
@@ -748,8 +787,12 @@ class _AssignTechnicianSheetState extends State<_AssignTechnicianSheet> {
 
   List<ManagedUserModel> get _filtered {
     final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return _techs;
     return _techs.where((t) {
+      // First check specialty match
+      if (!_isSpecialtyMatch(t)) return false;
+      
+      // Then apply search filter
+      if (q.isEmpty) return true;
       return t.name.toLowerCase().contains(q) ||
           t.department.toLowerCase().contains(q) ||
           (t.specialty ?? '').toLowerCase().contains(q) ||
@@ -760,6 +803,7 @@ class _AssignTechnicianSheetState extends State<_AssignTechnicianSheet> {
   @override
   Widget build(BuildContext context) {
     final items = _filtered;
+    final requiredSpecialty = _getRequiredSpecialty();
 
     return DraggableScrollableSheet(
       initialChildSize: 0.72,
@@ -801,7 +845,63 @@ class _AssignTechnicianSheetState extends State<_AssignTechnicianSheet> {
                 'Select an active technician based on workload and specialty',
                 style: TextStyle(fontSize: 12.5, color: ManagerColors.muted),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              
+              // Required specialty indicator
+              if (requiredSpecialty != null && requiredSpecialty != 'General') ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: ManagerColors.softGreen,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: ManagerColors.accentGreen),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        size: 16,
+                        color: ManagerColors.accentGreen,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Recommended specialty: $requiredSpecialty',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: ManagerColors.accentGreen,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              
+              // Toggle to show all technicians
+              Row(
+                children: [
+                  const Text(
+                    'Show matching technicians only',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: ManagerColors.muted,
+                    ),
+                  ),
+                  const Spacer(),
+                  Switch(
+                    value: !_showAllTechs,
+                    onChanged: (value) {
+                      setState(() => _showAllTechs = !value);
+                    },
+                    activeColor: ManagerColors.green,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              
               ManagerSearchField(
                 controller: _searchController,
                 hintText: 'Search technician by name or specialty',
@@ -820,9 +920,9 @@ class _AssignTechnicianSheetState extends State<_AssignTechnicianSheet> {
                     : items.isEmpty
                     ? const ManagerEmptyState(
                         icon: Icons.handyman_outlined,
-                        title: 'No technicians found',
+                        title: 'No matching technicians found',
                         subtitle:
-                            'Add active technicians in the Users tab to assign work.',
+                            'Try toggling "Show all technicians" or add technicians with the required specialty.',
                       )
                     : ListView.separated(
                         controller: scrollController,
@@ -830,6 +930,7 @@ class _AssignTechnicianSheetState extends State<_AssignTechnicianSheet> {
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
                         itemBuilder: (_, i) {
                           final tech = items[i];
+                          final isMatch = _isSpecialtyMatch(tech);
                           return ListTile(
                             onTap: () => Navigator.of(context).pop(tech),
                             shape: RoundedRectangleBorder(
@@ -839,14 +940,18 @@ class _AssignTechnicianSheetState extends State<_AssignTechnicianSheet> {
                               ),
                             ),
                             leading: CircleAvatar(
-                              backgroundColor: ManagerColors.softGreen,
+                              backgroundColor: isMatch
+                                  ? ManagerColors.softGreen
+                                  : ManagerColors.background,
                               child: Text(
                                 tech.name.isNotEmpty
                                     ? tech.name[0].toUpperCase()
                                     : 'T',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w700,
-                                  color: ManagerColors.green,
+                                  color: isMatch
+                                      ? ManagerColors.green
+                                      : ManagerColors.muted,
                                 ),
                               ),
                             ),
@@ -858,16 +963,41 @@ class _AssignTechnicianSheetState extends State<_AssignTechnicianSheet> {
                                 color: ManagerColors.ink,
                               ),
                             ),
-                            subtitle: Text(
-                              [
-                                if ((tech.specialty ?? '').isNotEmpty)
-                                  tech.specialty!,
-                                tech.department,
-                              ].join(' · '),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: ManagerColors.muted,
-                              ),
+                            subtitle: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    [
+                                      if ((tech.specialty ?? '').isNotEmpty)
+                                        tech.specialty!,
+                                      tech.department,
+                                    ].join(' · '),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: ManagerColors.muted,
+                                      ),
+                                    ),
+                                ),
+                                if (!isMatch)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: ManagerColors.warningBg,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      'Specialty mismatch',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color: ManagerColors.warning,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                             trailing: Container(
                               padding: const EdgeInsets.symmetric(
