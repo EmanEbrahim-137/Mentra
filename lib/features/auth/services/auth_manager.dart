@@ -62,9 +62,7 @@ class AuthManager {
       AppPermission.viewAllRequests,
       AppPermission.completeWorkOrders,
     },
-    'supervisor': _managementPermissions,
     'facility_manager': _managementPermissions,
-    'super_admin': _managementPermissions,
   };
 
   static String normalizeRoleId(String roleId) {

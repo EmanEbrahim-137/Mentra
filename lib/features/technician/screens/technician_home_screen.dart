@@ -1,16 +1,18 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:maintera/data/models/request_model.dart';
+import 'package:maintera/features/auth/services/auth_manager.dart';
+import 'package:maintera/features/requests/services/request_service.dart';
 import 'package:maintera/features/technician/screens/inprogress_requests.dart';
 import 'package:maintera/features/technician/screens/tasks_screen.dart';
 import 'package:maintera/features/technician/screens/technician_notifications.dart';
-import 'package:maintera/shared/widgets/common/profile.dart';
-import 'package:maintera/shared/widgets/navigation/mentara_bottom_nav.dart';
-import '../../../data/models/request_model.dart';
-import 'package:maintera/features/auth/services/auth_manager.dart';
-import 'package:maintera/features/requests/services/request_service.dart';
+import 'package:maintera/features/technician/widgets/technician_review_sheet.dart';
 import 'package:maintera/shared/widgets/cards/metric_card.dart';
 import 'package:maintera/shared/widgets/cards/recent_request_card.dart';
-import 'package:maintera/features/technician/widgets/technician_review_sheet.dart';
+import 'package:maintera/shared/widgets/common/profile.dart';
+import 'package:maintera/shared/widgets/navigation/mentara_bottom_nav.dart';
 
 /// Technician home. Same look as the employee home, but the data is the
 /// work to do: assigned, active and completed requests. Changing a
@@ -31,6 +33,7 @@ class _TechnicianScreenState extends State<TechnicianScreen> {
   List<RequestModel> _all = [];
   bool _loading = true;
   int _navIndex = 0;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _changes;
 
   final Stream<int> _pendingStream = FirebaseFirestore.instance
       .collection('requests')
@@ -57,6 +60,16 @@ class _TechnicianScreenState extends State<TechnicianScreen> {
   void initState() {
     super.initState();
     _load();
+    _changes = FirebaseFirestore.instance
+        .collection('requests')
+        .snapshots()
+        .listen((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _changes?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -261,7 +274,12 @@ class _TechnicianScreenState extends State<TechnicianScreen> {
                                     count: _count(RequestStatus.inProgress),
                                     label: 'Active work',
                                     icon: Icons.handyman_outlined,
-                                    iconColor: const Color(0xFF3B739E),
+                                    iconColor: const Color.fromARGB(
+                                      255,
+                                      95,
+                                      168,
+                                      225,
+                                    ),
                                     badgeBackgroundColor: const Color(
                                       0xFFEAF2F8,
                                     ),

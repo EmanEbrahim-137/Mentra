@@ -4,6 +4,7 @@ import 'package:maintera/data/models/request_model.dart';
 import 'package:maintera/features/auth/services/auth_manager.dart';
 import 'package:maintera/shared/services/notification_service.dart';
 
+
 abstract class RequestService {
   Future<List<RequestModel>> getRecentRequests();
   Future<List<RequestModel>> getAllRequests();
@@ -35,16 +36,17 @@ class RequestServiceImpl implements RequestService {
     final auth = AuthManager.instance;
     final user = auth.currentUser;
     Query<Map<String, dynamic>> query = _collection;
-    
+
     // For technicians, filter at the Firestore level - only load assigned requests
     if (user != null &&
         AuthManager.normalizeRoleId(user.role.id) == 'technician') {
       query = query.where('assignedTechnicianId', isEqualTo: user.id);
-    } else if (user != null && !auth.hasPermission(AppPermission.viewAllRequests)) {
+    } else if (user != null &&
+        !auth.hasPermission(AppPermission.viewAllRequests)) {
       // For employees without viewAllRequests permission, only load their own requests
       query = query.where('createdByEmail', isEqualTo: user.email);
     }
-    
+
     final snap = await query.get();
     final now = DateTime.now();
     var requests = snap.docs.map(RequestModel.fromFirestore).toList()
@@ -74,6 +76,15 @@ class RequestServiceImpl implements RequestService {
     await _collection
         .doc(request.id)
         .set(request.copyWith(timeline: timeline).toFirestore());
+    await FirebaseFirestore.instance.collection('notifications').add({
+      'title': 'New request ${request.code}'.trim(),
+      'body': '${request.title} · ${request.effectiveEquipmentLocation}',
+      'type': 'new_request',
+      'requestId': request.id,
+      'audiences': [NotificationService.roleTopic('facility_manager')],
+      'readBy': <String>[],
+      'createdAt': FieldValue.serverTimestamp(),
+    });
   }
 
   @override
@@ -223,6 +234,16 @@ class RequestServiceImpl implements RequestService {
 
     final snap = await ref.get();
     await _notifyRequester(request.id, RequestStatus.completed, snap.data());
+    final techEmail = request.assignedTechnicianEmail;
+    if (techEmail != null && techEmail.trim().isNotEmpty) {
+      await _notifyUser(
+        email: techEmail,
+        requestId: request.id,
+        title: 'Task completed ${request.code}'.trim(),
+        body: 'Work review approved',
+        type: 'request_completed',
+      );
+    }
   }
 
   Future<void> returnForRework(RequestModel request, String reason) async {
@@ -296,6 +317,15 @@ class RequestServiceImpl implements RequestService {
       'reworkReason': null,
       'updatedBy': AuthManager.instance.currentUser?.email,
       'timeline': nextTimeline.map((e) => e.toMap()).toList(),
+    });
+    await FirebaseFirestore.instance.collection('notifications').add({
+      'title': 'Work submitted for review ${request.code}'.trim(),
+      'body': '${request.title} · ${request.effectiveEquipmentLocation}',
+      'type': 'work_submitted',
+      'requestId': request.id,
+      'audiences': [NotificationService.roleTopic('facility_manager')],
+      'readBy': <String>[],
+      'createdAt': FieldValue.serverTimestamp(),
     });
   }
 

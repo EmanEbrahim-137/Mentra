@@ -1,22 +1,26 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../../../data/models/request_model.dart';
+import 'package:maintera/data/models/request_model.dart';
 import 'package:maintera/features/auth/services/auth_manager.dart';
-import 'package:maintera/features/requests/services/request_service.dart';
-import '../../../shared/services/technician_performance_service.dart';
-import 'package:maintera/shared/widgets/common/profile.dart';
 import 'package:maintera/features/manager/widgets/manager_widgets.dart';
+import 'package:maintera/features/requests/services/request_service.dart';
+import 'package:maintera/shared/services/notification_service.dart';
+import 'package:maintera/shared/services/technician_performance_service.dart';
 import 'package:maintera/shared/widgets/cards/metric_card.dart';
+import 'package:maintera/shared/widgets/common/profile.dart';
 import 'manager_request_details_screen.dart';
 import 'manager_review_screen.dart';
 
 class ManagerDashboardTab extends StatefulWidget {
   final void Function({RequestStatus? status, String? priority}) onOpenRequests;
   final int refreshTrigger;
+  final VoidCallback? onOpenAlerts;
 
   const ManagerDashboardTab({
     super.key,
     required this.onOpenRequests,
-    this.refreshTrigger = 0,
+    this.refreshTrigger = 0, 
+    this.onOpenAlerts,
   });
 
   @override
@@ -96,8 +100,9 @@ class _ManagerDashboardTabState extends State<ManagerDashboardTab> {
   @override
   Widget build(BuildContext context) {
     final user = AuthManager.instance.currentUser;
-    final displayName =
-        (user?.name.trim().isNotEmpty == true) ? user!.name : 'Manager';
+    final displayName = (user?.name.trim().isNotEmpty == true)
+        ? user!.name
+        : 'Manager';
 
     if (_loading) {
       return const SafeArea(child: ManagerLoadingSkeleton(itemCount: 5));
@@ -168,6 +173,26 @@ class _ManagerDashboardTabState extends State<ManagerDashboardTab> {
                       ],
                     ),
                   ),
+                  ValueListenableBuilder<int>(
+                    valueListenable: NotificationService.instance.unreadCount,
+                    builder: (context, count, _) {
+                      return IconButton(
+                        icon: Badge(
+                          isLabelVisible: count > 0,
+                          label: Text(
+                            count.toString(),
+                          ),
+                          child: Icon(Icons.notifications_outlined, size: 20),
+                        ),
+                        onPressed: () {
+                          NotificationService.instance.markAllRead();
+                          widget.onOpenAlerts?.call();
+
+                        },
+                        color: ManagerColors.ink,
+                      );
+                    } ),
+                  SizedBox(width: 4),
                   InkWell(
                     onTap: () => profile(context),
                     borderRadius: BorderRadius.circular(22),
@@ -218,9 +243,8 @@ class _ManagerDashboardTabState extends State<ManagerDashboardTab> {
                       icon: Icons.assignment_ind_outlined,
                       iconColor: const Color(0xFF6B54A6),
                       badgeBackgroundColor: const Color(0xFFF2EFFB),
-                      onTap: () => widget.onOpenRequests(
-                        status: RequestStatus.assigned,
-                      ),
+                      onTap: () =>
+                          widget.onOpenRequests(status: RequestStatus.assigned),
                     ),
                   ),
                 ],
@@ -604,8 +628,9 @@ class _TechnicianPerformanceSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final performances =
-        TechnicianPerformanceService.calculatePerformance(requests);
+    final performances = TechnicianPerformanceService.calculatePerformance(
+      requests,
+    );
 
     if (performances.isEmpty) {
       return const SizedBox.shrink();
@@ -643,12 +668,14 @@ class _TechnicianPerformanceSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        ...performances.take(3).map(
-          (perf) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _TechnicianPerformanceCard(performance: perf),
-          ),
-        ),
+        ...performances
+            .take(3)
+            .map(
+              (perf) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _TechnicianPerformanceCard(performance: perf),
+              ),
+            ),
       ],
     );
   }
@@ -718,10 +745,14 @@ class _TechnicianPerformanceCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
-                  color: _getEfficiencyColor(performance.efficiency)
-                      .withOpacity(0.1),
+                  color: _getEfficiencyColor(
+                    performance.efficiency,
+                  ).withOpacity(0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
@@ -751,7 +782,9 @@ class _TechnicianPerformanceCard extends StatelessWidget {
               Expanded(
                 child: _PerformanceMetric(
                   label: 'Avg Response',
-                  value: _formatResponseTime(performance.averageResponseTimeHours),
+                  value: _formatResponseTime(
+                    performance.averageResponseTimeHours,
+                  ),
                   icon: Icons.access_time_rounded,
                   color: const Color(0xFFB85C00),
                 ),

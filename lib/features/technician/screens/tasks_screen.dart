@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../data/models/request_model.dart';
+import 'package:maintera/data/models/request_model.dart';
 import 'package:maintera/features/requests/services/request_service.dart';
 import 'package:maintera/features/technician/widgets/technician_review_sheet.dart';
 

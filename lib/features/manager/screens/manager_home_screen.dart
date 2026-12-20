@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../data/models/request_model.dart';
+import 'package:maintera/data/models/request_model.dart';
 import 'package:maintera/features/manager/widgets/manager_widgets.dart';
+import 'package:maintera/features/shared/screens/notifications_screen.dart';
 import 'manager_dashboard_tab.dart';
 import 'manager_equipment_tab.dart';
 import 'manager_requests_tab.dart';
@@ -15,6 +16,7 @@ class ManagerHomeScreen extends StatefulWidget {
 
 class _ManagerHomeScreenState extends State<ManagerHomeScreen> {
   int _navIndex = 0;
+  bool _showAlerts = false;
   int _dashboardRefreshVersion = 0;
 
   RequestStatus? _requestsStatusFilter;
@@ -31,6 +33,7 @@ class _ManagerHomeScreenState extends State<ManagerHomeScreen> {
   }
 
   void _onNavTap(int index) {
+    _showAlerts = false;
     if (index == 0) {
       _dashboardRefreshVersion++;
     }
@@ -47,8 +50,11 @@ class _ManagerHomeScreenState extends State<ManagerHomeScreen> {
     return Scaffold(
       backgroundColor: ManagerColors.background,
       body: SafeArea(
-        child: switch (_navIndex) {
+        child: _showAlerts
+            ? const NotificationsScreen()
+            : switch (_navIndex) {
           0 => ManagerDashboardTab(
+            onOpenAlerts: () => setState(() => _showAlerts = true),
             onOpenRequests: _openRequests,
             refreshTrigger: _dashboardRefreshVersion,
           ),
